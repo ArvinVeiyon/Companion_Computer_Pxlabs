@@ -87,3 +87,6 @@ dtoverlay=uart4
 # NOTE: removing this line does NOT restore /dev/ttyAMA3 (STL-19 lidar). GPIO8/9 are claimed by
 # dtparam=spi=on at line 12, which predates the hat. Do not remove that as part of undoing this.
 #dtoverlay=mcp2515-can0,oscillator=12000000,interrupt=25,spimaxfrequency=10000000
+
+# RTC backup battery (Panasonic ML-2020, rechargeable) - trickle charge at 3.0 V
+dtparam=rtc_bbat_vchg=3000000
