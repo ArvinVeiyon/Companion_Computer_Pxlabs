@@ -1443,3 +1443,5 @@ To add a new service to the GCS Services panel, add it to `COMPANION_SERVICES` l
 **2026-11-21 10:32**
 - M	System_files/boot/firmware/config.txt
 - M	System_files/home/roz/.claude/projects/-home-roz/memory/MEMORY.md
+**2026-11-28 20:18**
+- M	System_files/home/roz/.claude/projects/-home-roz/memory/MEMORY.md
