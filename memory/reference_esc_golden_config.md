@@ -19,7 +19,7 @@ Related: [[esc_config_audit]], [[vesc_tool_cli]], [[rover_odometry]], [[esc_tele
 ## 🔑 THE SPLIT — the wizard owns 24 FIELDS, EVERYTHING ELSE IS OURS
 
 ⛔ **"everything `foc_*` is the wizard's" IS WRONG.** 57 `foc_*` fields are deliberate policy —
-`foc_mtpa_mode` 1 (MTPA, enabled on all four 2026-09-26), `foc_observer_type` 3, `foc_sat_comp_mode`
+`foc_mtpa_mode` 1 (MTPA, enabled on all four 2026-09-26 — ⚠️ **DISABLED (0) 11-06 01:09, operator**), `foc_observer_type` 3, `foc_sat_comp_mode`
 1, `foc_sl_erpm` 3000, `foc_openloop_rpm` 1200, the HFI block, the phase-filter block, `foc_pll_*`.
 The wizard's 24: `foc_motor_r/l/ld_lq_diff/flux_linkage`, `foc_observer_gain`, `foc_current_kp/ki`,
 `foc_hall_table__0..7`, and the nine current/voltage offsets. `ours.json` pins **169 of 198 mcconf +
@@ -87,7 +87,13 @@ no COMMON file and one was deleted on purpose:** 19 of 21 fields are identical b
 and `uavcan_esc_index` differ, so a shared file makes every board claim one node (and address 10 is
 a RIGHT-side motor in PX4's mapping ⇒ drive hazard, not just a comms fault). → folder `README.md`
 
-✅✅ **CURRENT LOOPS AT ω 2000 ON ALL FOUR — WRITTEN 2026-11-05 00:55-01:28, read back on all four.**
+✅✅ **11-05 23:30 — kp/ki RESTORED TO ORIGINAL (= `20261024_1527`): ω FR 833 · FL 833 · RR 1000 · RL 1667.** Operator's call after logged pivots: 1000 AND 2000 both bad, 2000 tripped MORE (17 vs 11 per equal spin effort). ⇒ ⛔ **"2000 is ours" is SUSPENDED for the 350 W motors** — bandwidth does not cause the pivot drift (→ `todos.md` pivot item). ✅ **23:59 limits back to 14/20 ⇒ all four = `20261024_1527` exactly.**
+
+(history) 🧪 **NOW ω 1000 ON ALL FOUR — TRIAL, operator's call (written 11-05 "01:48", verified).** At 2000 the operator saw
+the 360 pivot DRIFT and wheels out of sync (rears "underperforming"). kp/ki at 1000: FR 0.5095/557.40 · FL 0.5602/493.00 ·
+RR 0.5027/415.30 · RL 0.5905/500.90. ✅ RE-TESTED: **"not good" at 1000 either ⇒ bandwidth probably NOT the 360 cause** — next = ESC logging during a 360 (`todos.md`). 2000 set = restore point `20261105_0130`.
+🔑 250 W golden (09-26) VERIFIED at exactly 2000 on all four — the 2000 value was faithful to it; 350 W motors (λ +40 %) may not like it.
+(superseded by the trial above) **CURRENT LOOPS AT ω 2000 ON ALL FOUR — WRITTEN 2026-11-05 00:55-01:28, read back on all four.**
 Was 833 (FR) · 833 (FL) · 1000 (RR) · 1667 (RL) — each wheel's 350 W re-detection used a different
 time constant. Now kp/ki: FR 1.0191/1114.80 · FL 1.1205/986.00 · RR 1.0054/830.60 · RL 1.1809/1001.80.
 🔑 **2000 IS THE OPERATOR'S DECISION** ("350 W config = 250 W config except motor-tuning") — kp/ki are NOT

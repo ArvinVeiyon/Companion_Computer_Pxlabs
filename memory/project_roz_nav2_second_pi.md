@@ -1,0 +1,60 @@
+---
+name: project_roz_nav2_second_pi
+description: "2026-11-28: second Pi 5 ROZ-NAV2 (10.10.10.11) = depth camera + scan + Nav2; companion keeps MAVLink/uXRCE/odometry. Setup done; camera rail dips under test, PSU swap pending."
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: b3ab384f-c06c-418b-8ff7-a7ffd73ccca0
+  modified: 2026-11-28T05:57:44.282Z
+---
+
+# ROZ-NAV2 — the second Pi 5 (set up 2026-11-28)
+
+**Operator decision 11-28 (plan 1):** the new Pi is the **standalone depth camera + Nav2 box**.
+The companion (Vind-Roz, 10.10.10.10) keeps **MAVLink router, uXRCE agent, rover-odometry, WFB**.
+This SUPERSEDES `autonav_goal.md` "2nd Pi = telemetry + WFB only" — ⚠️ that doc is not yet edited.
+
+**Access:** `ssh roz@10.10.10.11` (key installed; sudo password = ask the operator, never stored).
+Link-local 169.254.x on eth0 CHANGES with machine-id — don't use it. Direct cable, ~0.2 ms RTT.
+
+## Done + verified
+- Was a straight CLONE of the companion: same hostname, same `10.10.10.10`, same machine-id → all fixed.
+  Hostname `ROZ-NAV2` pinned in `/boot/firmware/user-data` (backup `.bak.20261128`) **and**
+  `/etc/cloud/cloud.cfg.d/99-preserve-hostname.cfg` — 🔴 cloud-init reverted `hostnamectl` alone on reboot.
+- eth0 static moved to `10.10.10.11/24` in `/etc/netplan/60-eth0-recovery.yaml`.
+- DISABLED there: mavlink.router, microxrce-agent, rc_control_node, rover-odometry, rover-autonav-mode,
+  wifibroadcast, `system_files_sync.timer` (🔴 it would auto-push a clone's files to codex-work).
+- Clock: no internet there → `systemd-timesyncd` drop-in `NTP=10.10.10.10`; companion chrony got
+  `/etc/chrony/conf.d/nav2-eth0.conf` (`allow 10.10.10.0/24`). Was 7 weeks wrong before.
+- ros2_ws fast-forwarded to `9a33d8c` (pushed as ref `sync-from-companion`); px4_msgs `86d8239` +
+  iflib `4a3370f` IDENTICAL both sides; rover_nav2 rebuilt.
+- 🔑🔑 **`loginctl enable-linger roz` IS REQUIRED on a headless box:** logind `RemoveIPC` deleted the
+  camera's Fast DDS `/dev/shm` segments every time the last SSH session closed ⇒ LOCAL subscribers got
+  0 Hz while the REMOTE Pi (UDP) got 30 Hz. ⚠️ companion has linger=no too — safe only while a session is open.
+- Camera stack MOVED: rover-camera/-scan/-scan-3d DISABLED on the companion, live on ROZ-NAV2.
+- `usb_max_current_enable=1` in ROZ-NAV2 config.txt (backup `.bak.20261128`): under the 600 mA cap the
+  Gemini reset-looped every ~2.9 s at stream start (40 resets). Pi reports PSU max_current 3000 (no PD).
+
+## ✅ 11-28 ~11:00 AFTER PSU SWAP — rail PASSED; full record = `ros2_ws/docs/roz_nav2_compute_node.md` (`f1dc0a5`)
+- ROZ-NAV2 30 fps: mean 5.147 · min 5.037 · 0/346 <4.9 · `0x0`. Camera back at `depth_fps:=30`; camera/scan/scan-3d ENABLED.
+  `rover-nav2` started (flat yaml), waits on TF. Companion idle rail 5.09 mean, 0 dips — ⚠️ LOADED verify still not done.
+- 🔴🔴 **FC uXRCE-DDS DEAD SINCE ~11-15 (RTC fit), NOT the PSU swap** — agent: no `session established` since; 0 bytes on
+  `ttyAMA4`; FC params correct (`UXRCE_DDS_CFG` 103, TEL3 921600). 🔑 **companion GPIO12 (UART4 TX, pin 32) reads LOW
+  constantly** (debugfs `pinctrl/*rp1*/pins`; other TXs idle HIGH) ⇒ TX pulled to GND. ⏭ operator: unplug UART4 at header,
+  re-read GPIO12 (HIGH ⇒ cable/seating · LOW ⇒ dead pad, move UART). Deferred by operator 11-28.
+- 🔴 **`rover-nav2` has `Wants=rover-odometry rover-autonav-mode`** ⇒ starting Nav2 on ROZ-NAV2 STARTED them there (dup `/odom`
+  once DDS returns). ⏭ mask both on ROZ-NAV2 — **classifier DENIED it 11-28, needs operator OK.** Also `wifibroadcast@drone`
+  still ENABLED there (inactive) — disable, same approval.
+
+## (superseded) Open at shutdown 11-28 ~10:35, operator swapping BOTH PSUs
+- 5 V rail on ROZ-NAV2 (PMIC ADC — one ruler): camera OFF 5.16 V flat; streaming @30 fps mean 5.03,
+  **min 4.62**, `0x50000` set from the first image stream; @15 fps mean 5.07, min 4.67 (38/235 <4.9 V).
+  ⇒ short dips, not a low rail. Operator: DC-DC is 5 A-capable ⇒ suspect cable/connector; set 5.2 V.
+- @30 fps a service RESTART left images dead (IMU only) while reboot worked — NOT proven to be power.
+- **Test state left:** camera override `depth_fps:=15` (backup `~/10-point-cloud-decimation.conf.bak.20261128`
+  on ROZ-NAV2); camera/scan services **DISABLED** (started by hand for the test).
+- ⏭ After PSU swap: rail camera-off → 15 fps → 30 fps (throttle flag clears at boot), then enable the
+  camera stack, move `rover-nav2` there (stop it on the companion), measure TF/odom across the link with
+  the FC up. Probe scripts: `~/hz_probe.py`, `~/graph_probe.py` on ROZ-NAV2.
+
+Related: [[project_rover_autonav]] (09 parked plan + 4 constraints), [[reference_this_machine]], [[reference_services]].
