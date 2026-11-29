@@ -1,0 +1,20 @@
+#!/bin/bash
+# Power off ROZ-NAV2 (10.10.10.11) when THIS companion powers off -- NOT on reboot.
+# Run as ExecStop of nav2-peer-power.service. Acts only if a poweroff/halt job is
+# queued, so a reboot or a manual `systemctl stop` of the unit leaves the peer up.
+PEER=10.10.10.11
+if ! systemctl list-jobs | grep -qE '(poweroff|halt)\.target +start'; then
+  echo "not a poweroff (reboot or manual stop) -- leaving $PEER up"
+  exit 0
+fi
+if ! ping -c1 -W1 "$PEER" >/dev/null 2>&1; then
+  echo "$PEER unreachable -- nothing to do"
+  exit 0
+fi
+echo "companion powering off -- shutting down $PEER"
+ssh -o BatchMode=yes -o ConnectTimeout=5 roz@"$PEER" 'sudo -n /sbin/shutdown -h now' || true
+for _ in $(seq 1 30); do
+  ping -c1 -W1 "$PEER" >/dev/null 2>&1 || { echo "$PEER is down"; exit 0; }
+  sleep 1
+done
+echo "$PEER still answering after 30 s -- continuing companion shutdown anyway"

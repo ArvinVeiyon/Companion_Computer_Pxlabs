@@ -1,11 +1,11 @@
 ---
 name: project_roz_nav2_second_pi
-description: "ROZ-NAV2 (10.10.10.11) = camera + scans + Nav2 SERVICE (enabled 11-29); companion keeps MAVLink/uXRCE/odometry/WFB. 14 companion units masked, disk cleaned. Peer-shutdown hook PROPOSED. Resume section inside."
+description: "ROZ-NAV2 (10.10.10.11) = camera + scans + Nav2 SERVICE (enabled 11-29); companion keeps MAVLink/uXRCE/odometry/WFB. 14 companion units masked. Link 1.2 ms. Peer shutdown INSTALLED 11-29 (poweroff only, real test pending). Resume section inside."
 metadata:
   node_type: memory
   type: project
   originSessionId: b3ab384f-c06c-418b-8ff7-a7ffd73ccca0
-  modified: 2026-11-29T07:57:42.777Z
+  modified: 2026-11-29T14:00:00.000Z
 ---
 
 # ROZ-NAV2 — the second Pi 5 (set up 2026-11-28)
@@ -70,14 +70,25 @@ Link-local 169.254.x on eth0 CHANGES with machine-id — don't use it. Direct ca
 - ⚠️ Companion `throttled=0x50000` this boot (past UV, not live) — unexplained.
 - 🔴 Operator pasted the sudo password into the chat 11-29 — recommended a change. ⛔ still never store it.
 
-### ⏭ RESUME HERE after the 11-29 restart
-1. Re-verify after reboot: `rover-nav2` active on ROZ-NAV2, "Managed nodes are active", 1 `/odom` publisher, TF across the link.
-2. **PROPOSED, awaiting operator yes — peer shutdown:** companion unit `nav2-peer-power` (oneshot, RemainAfterExit, `After=network-online`,
-   `User=roz`) whose **ExecStop** ssh's `sudo -n systemctl poweroff` to 10.10.10.11 and waits ≤30 s for ping to stop (gives up fast if
-   unreachable); ROZ-NAV2 sudoers drop-in = NOPASSWD for `systemctl poweroff`/`reboot` ONLY. Companion **reboot ⇒ leave ROZ-NAV2 up**
-   (proposed). Covers CH10 (rc_control_node runs `sudo shutdown -h now` / `sudo reboot`), ssh and G-Control. Test = 1 real shutdown, operator present.
-   Interim manual: `ssh roz@10.10.10.11 sudo systemctl poweroff`.
-3. Then the autonav order of work (`todos.md` top): 1 dry-floor pivot → 2 yaw → 3 PreferForward → 4 standoff/T4/T5.
+## ✅ 11-29 PM — re-verified, latency measured, guard + peer shutdown (operator OK each step)
+- After reboot: `rover-nav2` active, "Managed nodes are active", 1 `/odom` publisher, TF across the link ✅.
+- **Link latency:** `/odom` header age at ROZ-NAV2 median **1.2 ms**, p95 2.1, max 4.3 (clock offset 35 µs, ping 0.24 ms)
+  ⇒ uXRCE agent STAYS on the companion (FC TELEM3 wired there); Nav2 cycle is 100 ms. ⛔ don't re-open.
+- **No heartbeat needed between the Pis:** `/cmd_vel` watchdog 0.5 s in autonav_mode covers ROZ-NAV2/cable death.
+- **Peer shutdown INSTALLED + ENABLED** (operator: shut ROZ-NAV2 on companion POWEROFF only): `nav2-peer-power.service` +
+  `/usr/local/bin/nav2-peer-poweroff` (sources in `codex-work/System_files/`). Acts only if a poweroff/halt job is
+  queued; reboot / manual stop ⇒ peer stays up (✅ manual stop tested). ROZ-NAV2 already had NOPASSWD `/sbin/shutdown`.
+  ⚠️ script is 644 (sudo `cp` only, no chmod) ⇒ ExecStop runs it via `/bin/bash`. ⏭ **test ONE real companion poweroff, operator present.**
+- 🔑 sudo on the companion: NOPASSWD for `/usr/bin/systemctl`, `/usr/bin/cp`, `/usr/bin/tee`, journalctl, apt (not chmod).
+- **Spin guard** → see [[project_rover_autonav]] / `todos.md` item 3: `PreferForward` added (`cd3a046`) but it is NOT a pivot
+  guard; the real guard is in `autonav_mode` (`5f167e4`). Keep/drop PreferForward = operator, pending.
+
+### ⏭ RESUME HERE (next session)
+1. Re-verify: `rover-nav2` active on ROZ-NAV2, 1 `/odom` publisher; `nav2-peer-power` active on the companion.
+2. Real-poweroff test of the peer shutdown (operator present).
+3. Disarmed funnel test of the no-pivot guard (switch to AutoNav disarmed, send pivot `/cmd_vel`, expect yaw 0) — awaiting operator go.
+4. Autonav order (`todos.md` top): 1 dry-floor pivot → 2 yaw → 4 standoff/T4/T5. Lidar: operator will buy the **LDROBOT D500
+   (STL-19P)** (indoor now, outdoor planned) → USB on ROZ-NAV2; need its mount offset (cm) + facing from the operator.
 
 ## 📸 STATE AT END OF DAY 11-28 22:30 (read live; operator resting, resume 11-29)
 - ROZ-NAV2: rover-camera/-scan/-scan-3d **active+enabled** · `rover-nav2` **inactive, disabled** (NOT running now — start by hand on ROZ-NAV2, not the companion) · rover-odometry/autonav-mode inactive+disabled but ⚠️ NOT masked (Nav2's `Wants=` will start them) · `wifibroadcast@drone` still ENABLED · throttled 0x0.

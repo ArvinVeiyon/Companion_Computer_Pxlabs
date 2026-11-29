@@ -20,10 +20,10 @@
 |---|---|---|---|
 | 1 | Finish 350 W motor tuning (incl. rear wheels) | 🔧 **IN PROGRESS** — 11-11 spec KEPT (overmod 1.15 · 500 W · 25/35 A · wizard ω, ⛔ never 2000); wet-tile pivot good. ⏭ dry pivot on the real floor | §2026-11-04/05 pivot item |
 | 2 | Yaw re-check in Manual; resolve heading | ⬜ | START HERE 10-30 step 1 · `tools/yaw_response_log.py` |
-| 3 | `PreferForward` spin guard back in `nav2_forward_flat.yaml` | ⬜ | START HERE 10-30 step 2 |
+| 3 | Spin guard before T4 | 🔧 **11-29: guard BUILT in `autonav_mode` (`5f167e4`), live; disarmed funnel test PENDING (operator go)** · `PreferForward` added `cd3a046` but is NOT a pivot guard — keep/drop = operator | START HERE 10-30 step 2 |
 | 4 | Session B standoff ladder → T4 → T5 ⇒ **M2 DONE** | ⬜ ✅ 5 V hold LIFTED by operator 11-29 (fact 2) | START HERE 10-30 steps 3-4 · N6 N8 N9 |
 | 5 | DESK, IN PARALLEL: relocalization 0/20 diagnosis | ⬜ | G1 · `indoor_mapping_slam` §17 |
-| 6 | Fit lidar: Nav2 obstacle source → reflex → localization, ONE change at a time | ⬜ blocked on the purchase (RPLIDAR C1 or D500 / STL-19P) | O1 (rewritten) |
+| 6 | Fit lidar: Nav2 obstacle source → reflex → localization, ONE change at a time | ⬜ **11-29: operator will BUY the LDROBOT D500 (STL-19P)** — indoor now, outdoor planned. USB on ROZ-NAV2; need mount offset + facing | O1 (rewritten) |
 | 7 | `/scan_3d` into the planner (G4) → height map + traversability cost; test course ramp / kerb / hole | ⬜ | G4 · #27 · N7 first |
 | 8 | Visual odometry for no-GPS outdoor; GPS as aid | ⬜ | `deployment_architecture` · MEMORY §CURRENT STATE |
 | 9 | M3 mapped patrol + health monitor + return to base | ⬜ | G5 (N1) · G6 (N2-N5) |
@@ -281,7 +281,14 @@ Scope: finish M2, camera-only, **odom frame** (`nav2_forward_flat.yaml`). ⛔ NO
    wheelbase, Nav2 polygon, reflex corridor and `ObstacleFootprint` 32.0 all stand.
 1. ⬜ **Yaw re-check in MANUAL** (`tools/yaw_response_log.py`, no eph cost). The 09-19 "0.4 weak · 0.7 strong ·
    1.0 weak" was on the OLD motors — may be gone. ⛔ don't tune on top of it until re-measured.
-2. ⬜ **Spin guard back BEFORE T4.** 🔴 `nav2_forward_flat.yaml` comment says "PreferForward RE-ADDED at 15" but
+2. 🔧 **11-29 DONE AT THE DESK, floor-unverified:** `PreferForward` added (`cd3a046`) — disarmed check (lateral goal) still
+   198/200 in-place samples, and its header shows it is NOT a pivot guard (penalises reverse + near-STOPPED, else |θ|).
+   ⇒ **NO-PIVOT GUARD in `mode.hpp` (`5f167e4`): `|yaw| ≤ |speed| / 0.30 m`, applied AFTER the reflex** ⇒ a BLOCKED rover now
+   STOPS instead of rotating away at 0.3 rad/s. Read-only `guard.min_turn_radius` (floor 0.155 = track/2). Live on the companion,
+   registered. ⚠️ disarmed /cmd_vel tests over-report pivots (odom vx=0 caps DWB's window ~0.05 m/s). ⏭ disarmed FUNNEL test
+   (AutoNav selected disarmed, pivot /cmd_vel ⇒ setpoint yaw 0) — operator go. ⚠️ T4 with the guard: a blocked corridor now
+   ends in a STOP, not an escape turn — re-read T4's criterion before running. Original text:
+   ~~Spin guard back BEFORE T4.~~ 🔴 `nav2_forward_flat.yaml` comment says "PreferForward RE-ADDED at 15" but
    the `critics:` list does NOT contain it (true since `79c82bf`) ⇒ **no spin guard today.** T4 = blocked
    corridor = exactly the pivot case, and there is no side/rear sensing. Add `PreferForward` (⛔ NOT
    `Twirling` — it kills useful arcs), YAML + restart, verify DISARMED (`/cmd_vel` shows no in-place rotation).

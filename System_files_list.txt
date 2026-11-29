@@ -48,3 +48,5 @@ etc/systemd/system/ollama.service
 home/roz/.bashrc
 home/roz/.tmux.conf
 home/roz/.claude/projects/-home-roz/memory/MEMORY.md
+etc/systemd/system/nav2-peer-power.service
+usr/local/bin/nav2-peer-poweroff

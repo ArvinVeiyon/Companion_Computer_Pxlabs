@@ -1,0 +1,15 @@
+[Unit]
+Description=Power off ROZ-NAV2 (10.10.10.11) when the companion powers off (not on reboot)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=roz
+ExecStart=/bin/true
+ExecStop=/bin/bash /usr/local/bin/nav2-peer-poweroff
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target
