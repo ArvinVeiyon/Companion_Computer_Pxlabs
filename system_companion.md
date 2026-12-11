@@ -1452,3 +1452,5 @@ To add a new service to the GCS Services panel, add it to `COMPANION_SERVICES` l
 **2026-12-06 00:21**
 - M	System_files/etc/vision_streaming.conf
 - M	System_files/home/roz/.claude/projects/-home-roz/memory/MEMORY.md
+**2026-12-12 02:04**
+- A	System_files/etc/sudoers.d/pxlabs-wfb-wifi

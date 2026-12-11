@@ -1,0 +1,1 @@
+roz ALL=(root) NOPASSWD: /usr/local/sbin/pxlabs-wfb-wifi
