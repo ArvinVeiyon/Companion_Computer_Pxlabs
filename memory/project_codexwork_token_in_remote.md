@@ -60,3 +60,5 @@ carried a token URL. No hits in its `.git/config`, and the relay has no `~/.gitc
 
 🔑 **LESSON: a secret pasted into a Claude Code prompt is persisted to `~/.claude/history.jsonl`
 in cleartext.** Never paste a token into a prompt — reference a file path instead.
+
+**2026-12-12:** a 3rd token — a CLASSIC `ghp_…` — was pasted into the chat to create the v1.3.0 GitHub Releases (fine-grained one lacked Contents write). It is now in the session transcript ⇒ 🔴 **OPERATOR MUST REVOKE IT TOO.** Token file `~/.gh_release_token` shredded after use. Lesson: a release needs Contents: Read and write; editing a fine-grained token's perms in the web UI did not take.
