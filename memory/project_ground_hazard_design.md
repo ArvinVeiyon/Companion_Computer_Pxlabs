@@ -22,3 +22,7 @@ Current gap (measured from config 12-12): costmap marks only 0.12–0.45 m heigh
 - ⇒ **floor first seen ~1.2 m from camera (~0.85 m past the front edge), RELIABLE from ~1.65 m (~1.3 m past the edge).** Without the blockage the FOV alone would reach ~0.51 m from camera (~0.17 m past the edge).
 - ⇒ low obstacles / holes inside ~1.1 m of the front edge are INVISIBLE; only things above the line camera→plate edge show.
 - 🔑 Tilting the camera does NOT fix this (the blocker is fixed relative to the camera); the fixes are to lower/trim the blocker or move the camera forward/up. Script: `/tmp/floor_reach2.py` on ROZ-NAV2 (read-only).
+
+## ✅ OPERATOR DECISION 2026-12-12 (after the measurement)
+- **~0.85 m floor blind zone is ACCEPTED.** The camera/plate mount stays as it is ("fixed for a reason"); moving it may come later, ⛔ **not now — don't propose it again unprompted.**
+- **Ground-hazard detection (patchy / uneven terrain) = a FUTURE ADD-ON**, not current work. Build it on the remembered-ground design above when the operator asks; thresholds (step / hole / slope / venue) still to be given then.
