@@ -10,7 +10,7 @@ Tools, all of which identify the board by `controller_id` and never by the port:
 | `diag/check_ours.py <port> [--expect FL]` | **READ-ONLY.** Reports deviations from `ours.json`, splits functional from cosmetic, checks the current loop against the board's own L and R, prints the wizard output, archives both configs |
 | `diag/set_mcconf_field.py <port> --expect-id <id> FIELD VALUE …` | writes named mcconf fields, one transaction, readback-verified |
 | `diag/set_appconf_field.py <port> --expect-id <id> FIELD VALUE …` | same for appconf; refuses `controller_id` / `uavcan_esc_index` |
-| `diag/restore_fl_identity.py <port>` | the deliberate exception for FL's identity; refuses unless the mcconf fingerprint is FL's |
+| `diag/archive/restore_fl_identity.py <port>` | the deliberate exception for FL's identity; refuses unless the mcconf fingerprint is FL's |
 
 ## Ground rules
 

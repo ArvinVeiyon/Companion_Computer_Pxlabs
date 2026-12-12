@@ -215,7 +215,7 @@ doc is the stale one.**
 
 ### 🔴 END STATE, 2026-09-18 00:00 — RR IS DELIBERATELY CARRYING THE 09-13 HALL TABLE
 Sequence, all readback-verified on device: restored the three tune values -> restored the 15-Aug hall
-table (`diag/restore_rr_hall.py`) -> **operator asked for the OLD hall table back, so it was reverted
+table (`diag/archive/restore_rr_hall.py`) -> **operator asked for the OLD hall table back, so it was reverted
 to 1/135/168/65/33/99.** ⇒ **RR NOW: hall = the 09-13 (suspect) table · tune = in family with the
 other three.** ⛔ **Do not "fix" the hall table without asking — it is set that way on purpose,
 pending a floor A/B.**
@@ -225,7 +225,7 @@ that and the comparison decides it. ⚠️ Use the **>20 rpm** threshold (>100 r
 an artifact), state the speed, and use `diag/brake_fullrate.py` — `brake_run_record.py` logs 1 sample
 in 20. ⚠️ `brake_fullrate.py` arms on mean >300 rpm.
 Backups both directions: `vesc_mcconf_RR_20260917_2318_hallpre.xml` (09-13 table) ·
-`diag/restore_rr_hall.py` (August table).
+`diag/archive/restore_rr_hall.py` (August table).
 
 ### ⬜ `s_pid_kp` 0.004 ON ALL FOUR — TRIED AND REVERTED THE SAME NIGHT
 Operator asked for a quick all-four test at 0.004, then reverted to 0.008. Both directions verified

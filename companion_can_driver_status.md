@@ -137,6 +137,6 @@ They were written for the CAN effort but are **general FC tooling and are in use
 | `bldc_can/diag/param_save.py` | `MAV_CMD_PREFLIGHT_STORAGE` p1=1 | the save step; `set_param.py` writes are RAM-only. Avoids `mavlink_shell`, which wedged the GCS link on 08-16. |
 | `bldc_can/diag/fc_reboot.py` | FC reboot over DDS (`VehicleCommand` 246) | refuses if ARMED; the safe reboot path when MAVLink is unavailable. |
 
-The genuinely CAN-only ones — `scan.py`, `bringup.sh`, `diag/spi_probe.py`, `diag/int_probe.py`,
-`diag/wrb_probe.py` — can go whenever, but they cost nothing and `flash.py` still carries the
+The genuinely CAN-only ones — `scan.py`, `bringup.sh`, `diag/archive/spi_probe.py`, `diag/archive/int_probe.py`,
+`diag/archive/wrb_probe.py` — can go whenever, but they cost nothing and `flash.py` still carries the
 **guard that refuses `60_mk5.bin`**, which is worth keeping around on principle.

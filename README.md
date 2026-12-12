@@ -16,6 +16,7 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 | Path | What it is | Read it when |
 |---|---|---|
 | [`system_companion.md`](system_companion.md) | **Main reference** (revised 2026-12-12) — two-Pi layout, hardware, links, network, services, ROS 2 nodes, WFB-NG, internet mode, troubleshooting, rebuild | Anything about how this box is put together |
+| [`TOOLS.md`](TOOLS.md) | **Every script and installed tool**, with its safety class (read-only · host · FC · ESC · MOTION), host and usage. AutoNav tools: `ros2_ws/TOOLS.md` | Before running any script |
 | [`COMPANION_NOTES.md`](COMPANION_NOTES.md) | Working notes PXL-TERRA-COMP-001 — seed for the next manual revision; internet-mode detail and open items | Companion config changed — append here |
 | [`rc_configuration.md`](rc_configuration.md) | RC input and UAVCAN ESC output, as measured. §6 is the RC procedure | Channel mapping, kill switch (ch12) |
 

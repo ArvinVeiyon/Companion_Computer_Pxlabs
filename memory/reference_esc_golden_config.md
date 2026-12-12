@@ -42,7 +42,7 @@ VALUES differ per wheel because L and R differ — ⛔ never copy a neighbour's 
 2. **An identity swap reads as a cable swap.** A board claiming `controller_id` 12 while holding
    FL's limits, invert flag and presets is FL with RR's appconf applied, not RR on the bench.
    ⛔ `controller_id` + `uavcan_esc_index` are refused by the field-setters on purpose; the
-   deliberate exception is `diag/restore_fl_identity.py`, which checks a 5-field mcconf fingerprint
+   deliberate exception is `diag/archive/restore_fl_identity.py`, which checks a 5-field mcconf fingerprint
    first. Address 12 is a RIGHT-side motor in PX4's mapping, so FL sitting there is a drive hazard.
 3. **A false "READBACK MISMATCH — do not drive".** The device re-serialises floats (8370000 →
    `8.37e+06`, 1023.40 → `1023.4`), and the old whole-text compare called that a failed write.

@@ -56,7 +56,7 @@ RL was the 09-07 pilot; FR, FL and RR have since been flashed with `a75a0dbf` an
 
 **Run 1** (303 s, ~30,000 `esc_status` msgs) — motor-side: proportionality, `RC3_*` geometry,
 errorcount, per-wheel rpm/s. 📄 [`evidence/brake_bench_test_20260909.md`](evidence/brake_bench_test_20260909.md)
-· CSV `~/brake_test_20260909.csv` · `diag/brake_test_record.py` + `diag/brake_test_analyse.py`
+· CSV `~/brake_test_20260909.csv` · `diag/archive/brake_test_record.py` + `diag/archive/brake_test_analyse.py`
 
 **Run 2** (115.8 s, six topics) — **vehicle-side: deceleration in m/s² and stopping distance.**
 📄 [`evidence/brake_floor_test_20260909.md`](evidence/brake_floor_test_20260909.md)

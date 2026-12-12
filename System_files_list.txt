@@ -54,3 +54,4 @@ usr/local/sbin/pxlabs-wfb-wifi
 etc/systemd/system/pxlabs-wfb-wifi-guard.service
 etc/pxlabs/wfb-wifi.conf
 etc/systemd/journald.conf.d/20-pxlabs-boot-debug.conf
+usr/local/bin/ext5v-report

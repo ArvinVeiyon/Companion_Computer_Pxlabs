@@ -18,7 +18,7 @@ combination that has never been tested.
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent))
 import tune_esc as t
 
 AUG = {'foc_hall_table__1': '199', 'foc_hall_table__2': '132', 'foc_hall_table__3': '166',

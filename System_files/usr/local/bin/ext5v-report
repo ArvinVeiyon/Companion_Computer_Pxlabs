@@ -1,0 +1,60 @@
+#!/bin/bash
+# ext5v-report — summarise what ext5v-logger has captured.
+# Usage: ext5v-report [minutes]   (default: whole log)
+
+LOG=/var/log/ext5v/ext5v.csv
+EVENTS=/var/log/ext5v/events.log
+MINS=${1:-}
+
+[ -s "$LOG" ] || { echo "no data yet: $LOG"; exit 1; }
+
+if [ -n "$MINS" ]; then
+    since=$(date -Is -d "$MINS minutes ago")
+    data=$(awk -F, -v s="$since" 'NR>1 && $1>=s' "$LOG")
+    echo "== EXT5V summary, last ${MINS} min =="
+else
+    data=$(awk -F, 'NR>1' "$LOG")
+    echo "== EXT5V summary, full log =="
+fi
+
+[ -n "$data" ] || { echo "no samples in window"; exit 1; }
+
+awk -F, '
+{
+    n++; v=$2; c=$3; t=$6
+    sum+=v; if (min=="" || v<min) {min=v; mint=$1}
+    if (max=="" || v>max) max=v
+    if (c>maxc) maxc=c
+    if (t>maxt) maxt=t
+    if (v<4.90) dip++
+    if (v<4.80) brown++
+    if ($8!="0x0") thr++
+}
+END {
+    printf "samples      : %d  (%.1f min at 2s)\n", n, n*2/60
+    printf "EXT5V min    : %.4f V   at %s\n", min, mint
+    printf "EXT5V mean   : %.4f V\n", sum/n
+    printf "EXT5V max    : %.4f V\n", max
+    printf "headroom     : %.0f mV above the ~4.80V brownout knee\n", (min-4.80)*1000
+    printf "peak core    : %.2f A\n", maxc
+    printf "peak temp    : %.1f C\n", maxt
+    printf "dips <4.90V  : %d\n", dip+0
+    printf "dips <4.80V  : %d   <-- brownout territory\n", brown+0
+    printf "throttled!=0 : %d\n", thr+0
+}' <<<"$data"
+
+echo
+echo "== WFB TX drops over window =="
+head -1 "$LOG" | tr ',' '\n' | grep -n txdrop | while IFS=: read -r col name; do
+    first=$(head -1 <<<"$data" | cut -d, -f"$col")
+    last=$(tail -1 <<<"$data" | cut -d, -f"$col")
+    if [ "$first" != NA ] && [ -n "$last" ]; then
+        printf "%-28s %s\n" "${name%_txdrop}" "$((last - first)) new drops"
+    fi
+done
+
+if [ -s "$EVENTS" ]; then
+    echo
+    echo "== last 10 events =="
+    tail -10 "$EVENTS"
+fi

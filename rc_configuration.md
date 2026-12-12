@@ -171,7 +171,7 @@ Values are the ones this vehicle actually runs; §1–§4 above are the measured
 | write an **INT32** param | `python3 ~/codex-work/bldc_can/diag/set_param_int.py NAME VALUE` | 🔴 **`set_param.py` CANNOT do this** — see the trap below |
 | commit to flash | `python3 ~/codex-work/bldc_can/diag/param_save.py` | `MAV_CMD_PREFLIGHT_STORAGE` p1=1 |
 | reboot the FC | `python3 ~/codex-work/bldc_can/diag/fc_reboot.py` | over **DDS**; refuses if ARMED |
-| verify behaviour | `python3 ~/codex-work/bldc_can/diag/brake_test_record.py` | DDS; logs ch3, aux1, per-ESC rpm + errorcount |
+| verify behaviour | `python3 ~/codex-work/bldc_can/diag/archive/brake_test_record.py` | DDS; logs ch3, aux1, per-ESC rpm + errorcount |
 
 🔴 **`set_param.py` silently fails on INT32 params.** It always sends `MAV_PARAM_TYPE_REAL32`, and
 `mavlink_parameters.cpp:129-131` refuses any set whose MAVLink type does not match the onboard type —
@@ -266,8 +266,8 @@ A param readback proves what you wrote. It does **not** prove the signal reaches
 rover on stands and record:
 
 ```bash
-python3 ~/codex-work/bldc_can/diag/brake_test_record.py --seconds 120 --out ~/rc_verify.csv
-python3 ~/codex-work/bldc_can/diag/brake_test_analyse.py ~/rc_verify.csv
+python3 ~/codex-work/bldc_can/diag/archive/brake_test_record.py --seconds 120 --out ~/rc_verify.csv
+python3 ~/codex-work/bldc_can/diag/archive/brake_test_analyse.py ~/rc_verify.csv
 ```
 
 What to look for:

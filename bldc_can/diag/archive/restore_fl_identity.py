@@ -22,7 +22,7 @@ import datetime
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent))
 import tune_esc as t
 
 FL_MC_FINGERPRINT = {'l_current_max': '14', 'si_wheel_diameter': '0.165', 'si_gear_ratio': '1',

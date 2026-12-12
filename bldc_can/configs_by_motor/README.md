@@ -18,7 +18,7 @@ A wheel moves to the new subfolder when its motor is swapped; its old file stays
 These are **copies**, one per wheel per motor generation. ⛔ **The dated history in
 `configs_live/` was deliberately NOT renamed** — those filenames are cited by name in
 `README.md`, `RESUME.md`, `MOTOR_MAP.md`, `archive/esc_px4_config_audit_20260914.md`,
-`diag/restore_rr_hall.py` and four memory files. Renaming them in place would break every one of
+`diag/archive/restore_rr_hall.py` and four memory files. Renaming them in place would break every one of
 those references. This directory is the labelled view; `configs_live/` stays the archive.
 
 ## What is fitted right now

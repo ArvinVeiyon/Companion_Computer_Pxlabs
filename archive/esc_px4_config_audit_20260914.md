@@ -21,7 +21,7 @@ and came out wrong on one position.
 to +15 and +20 A to correct an error that did not exist. Several torque kicks on one corner during
 every stop.
 
-**Fix.** RR's *own* August values were written back (`diag/restore_rr_hall.py`). Not copied from
+**Fix.** RR's *own* August values were written back (`diag/archive/restore_rr_hall.py`). Not copied from
 another wheel.
 
 **Result.** Share of moving samples where a wheel disagrees with the other three by >100 rpm:
