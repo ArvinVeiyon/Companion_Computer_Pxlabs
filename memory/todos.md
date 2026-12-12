@@ -8,7 +8,32 @@
 
 ---
 
-# 🎯🎯 AUTONAV GOAL — ORDER OF WORK. OPERATOR DIRECTION 2026-11-10 (AUTHORITATIVE) — **THIS IS THE AGENDA.**
+# 🔄🔄 AUTONAV REVISIT — OPERATOR, 2026-12-12. **THIS ORDER SUPERSEDES THE 11-10 TABLE BELOW (kept as history).**
+> Operator: **"we test outdoor mostly, no more indoor, due to safety concern."** ⇒ test venue = OUTDOOR.
+> ⚠️ Whether the PRODUCT venue changes too (09-21 said "INDOOR FIRST") is NOT yet stated — ask before re-scoping the product.
+> Review criterion = the 11-10 goal (point → drivable path → avoid → know where it is → stop+report). Dropped items are
+> marked 🗄 DROPPED 12-12 **in place**, not deleted.
+
+| # | Step | Why it is really required | Absorbs |
+|---|---|---|---|
+| 1 | **Outdoor safety basics (O5 pulled forward)** — RC range check, speed cap, kill-switch at range, test-area boundary, N5 failsafe decisions (RC loss currently does NOT disarm: `NAV_RCL_ACT`=1) | Outdoors = more space, more speed, people/vehicles; nothing else should run first | O5, N5 |
+| 2 | **Standoff at Nav2 speed (0.35) + formal S1 kill** — one session, target = a board/box | ≥300 mm stop proven only to ~0.11 m/s | N9, Session B, S1 |
+| 3 | **Yaw re-check in Manual ON THE OUTDOOR SURFACE** (+ one dry pivot) | Skid-steer turning depends on the ground; indoor numbers will not carry over | step 1-2 of 11-10, #20 |
+| 4 | **`ground_hazard` into Nav2** — + slope vs GRAVITY (camera IMU) | Outdoors = kerbs, holes, slopes, grass: the "drivable path" part of the goal | step 7 (`/scan_3d` → planner), G4 terrain half |
+| 5 | **T4 (re-defined: blocked ⇒ STOP + report) + T5** ⇒ M2 | Point-and-go done | step 4 |
+| 6 | **N8 corridor-validity gate** (desk) · **N6** kill -9 test | Reflex fail-open; companion crash never tested | — |
+| 7 | **Position outdoors: GPS as aid** — ⚠️ is a GPS FITTED to the rover? (O2 says module TBD). With GPS, PX4 has position ⇒ the `eph` > 5 m ARMED REFUSAL and the 45-60 min bridge budget likely go away | Without position PX4 refuses armed AutoNav after ~45-60 min | O2, step 8 partly |
+| 8 | **360° lidar (D500)** — Nav2 source → reflex → localization | Needed before rotate-in-place / reverse into unseen ground | O1, step 6 |
+| 9 | **N1 health · N3 waypoints · N4 return-to-base (ours, via Nav2 — PX4 RTL has no avoidance) · N2 blocked/lost · registration watchdog** ⇒ M3 | Unattended | steps 9, G5, G6 |
+| 10 | **QGC map + click-to-go** | UI | step 10 |
+| — | DESK, parallel, LOWER than before: saved-map relocalization 0/20 | Outdoor localization leans on GPS first; still needed for a pre-built-map mission | step 5, G1 |
+
+**Kept but smaller:** motor tuning → one dry pivot (inside #3) · `PreferForward` → DROP (the `mode.hpp` guard does the job) · N7 → per-Pi CPU check · rotate-in-place: guard STAYS (operator did not answer 12-12; default = blocked until lidar + ground map show the circle clear).
+**🗄 DROPPED 12-12 (operator agreed):** reflex-commands-a-brake (VESC fw) · ESC zero-dropout floor figure · second coast run · T1 re-examination · FC heading fault for the ROVER (drone only) · `vehicle_angular_velocity` over DDS · `wheel_odometry_node` profiling · deck crop (done by `x_min`/min range) · O3 lidar SLAM + O4 GPS Nav2 **parked until M3** (O2 GPS pulled forward instead). Visual odometry (step 8) → parked; GPS is the outdoor aid.
+
+---
+
+# 🎯🎯 AUTONAV GOAL — ORDER OF WORK. OPERATOR DIRECTION 2026-11-10 — ⚠️ **ORDER SUPERSEDED 12-12 (section above); goal text still stands.**
 > 📗 **Full text: `ros2_ws/docs/autonav_goal.md`** (goal · IS / IS NOT · architecture decisions · corrected facts).
 > Where anything below disagrees with it, IT wins. M/L/R ladders + G-gates keep their numbering; this is the ORDER.
 > 🔑 **Architecture in one line:** QGC/G-Control = UI ONLY · companion plans (Nav2) · PX4 drives · Gemini 336L forward 92° =
@@ -358,20 +383,20 @@ stick position".** ⛔ Do not quote them; that is exactly what the deleted text 
 Historical detail, if ever needed: `project_rover_autonav` 09-12 and 09-13.
 
 ### ⬜ WHAT SURVIVED THOSE BLOCKS — these are still open, and nothing else there was
-1. ⬜ **ESC zero-dropout — the FLOOR figure is still missing.** Stands gave **54 ERPM ≈ 0.21 m/s**;
+1. 🗄 **DROPPED 12-12 (operator)** — ⬜ **ESC zero-dropout — the FLOOR figure is still missing.** Stands gave **54 ERPM ≈ 0.21 m/s**;
    never measured under load. `field_measure.py dropout`.
-2. 🔴 **R5.4: the reflex still only ZEROES the setpoint — it cannot COMMAND a brake.** In RPM mode
+2. 🗄 **DROPPED 12-12 (operator; RPM zeroing already brakes)** — 🔴 **R5.4: the reflex still only ZEROES the setpoint — it cannot COMMAND a brake.** In RPM mode
    that zeroing is a real brake (and the duty-0 short brake finishes the stop), so this is no longer
    urgent — but the durable fix is unbuilt. `UAVCAN_EC_FUNC6`=301 is set and persisted and stays
    **INERT until all four VESCs read RawCommand idx 5** (`max(idx4, idx5)`, **bounds-check
    `cmd.len`**) — that is a **firmware change, USB only, one session per ESC.**
-3. ⚠️ **T1 NEEDS RE-EXAMINING, NOT RE-TICKING.** Its recorded pass predates the RPM migration AND
+3. 🗄 **DROPPED 12-12 (superseded by T2 n=3 after RPM)** — ⚠️ **T1 NEEDS RE-EXAMINING, NOT RE-TICKING.** Its recorded pass predates the RPM migration AND
    the odometry scale/sign fixes, so it was adjudicated with a ruler we have since replaced.
    ⛔ Do not treat that tick as evidence.
 4. 🔧 **S1 PARTLY DONE — ch12 WAS pressed 09-19 in armed AutoNav (T3 repeat 4): rover stopped, goal
    cancelled, `arming_state` 1** (`project_rover_autonav` 09-19). ⛔ NOT a formal pass — no tape, no latency.
    ⬜ Left: settle **PX4 kill ≠ disarm**, then a deliberate run at known speed, ch12, stop by TAPE/`/scan`.
-5. ⬜ The second coast run — tracked in the PARKED brake block above, not duplicated here.
+5. 🗄 **DROPPED 12-12** — ⬜ The second coast run — tracked in the PARKED brake block above, not duplicated here.
 
 ### 🔑 MEASUREMENT RULES THAT OUTLIVED THE TORQUE ERA — read before any floor session
 ⛔ **Park ~2.5 m from a FLAT, SQUARE surface.** Gate on **jitter < 0.05 m AND spread < 0.05 m** before
@@ -616,22 +641,22 @@ RPi RX, no commands); `dtoverlay=uart3-pi5`, TF `base_link→base_laser` 0.18 m 
 - ⚠️ **`/scan` conflict**: lidar driver AND `depth_to_scan` both publish `/scan`. Fix: **lidar owns `/scan`**
   (SLAM + 360° costmap); remap depth to **`/scan_depth`** as a separate Nav2 costmap layer.
 
-### O2. Integrate the DroneCAN GPS (blocked on module choice + fitting)
+### O2. Integrate the DroneCAN GPS (blocked on module choice + fitting) — ⏫ **PULLED FORWARD 12-12 (outdoor testing) = revisit step 7**
 - DroneCAN/UAVCAN bus already live (VESC ESCs addr 10-13) → GPS is one more node on it.
 - PX4: enable `UAVCAN_ENABLE` (GPS subclass) + set `EKF2_GPS_CTRL` to fuse GPS (**FC param path, MAVLink-only,
   not DDS**). Verify `/fmu/out/vehicle_gps_position` populates + `vehicle_global_position` goes valid.
 - Nav2: outdoor GPS nav via `navsat_transform_node` (robot_localization) or Nav2 GPS waypoint follower.
 - **Module make/model: TBD — user to confirm** (sets the exact DroneCAN GPS driver params).
 
-### O3. Outdoor 2D-lidar SLAM (builds on L6)
+### O3. Outdoor 2D-lidar SLAM (builds on L6) — ⏸ **PARKED 12-12 until M3**
 slam_toolbox on the lidar `/scan` (2D-lidar SLAM is far better than depth-derived scan) + fold the 336L
 forward depth in as a costmap layer for low/overhang obstacles the flat 2D plane misses.
 
-### O4. Outdoor Nav2 with GPS waypoints (builds on L5)
+### O4. Outdoor Nav2 with GPS waypoints (builds on L5) — ⏸ **PARKED 12-12 until M3**
 `navsat_transform` / GPS-waypoint-follower launch config (distinct from the indoor SLAM launch); global
 plan to a GPS coordinate, local costmap from lidar+depth, controller → `/cmd_vel` → autonav_mode.
 
-### O5. Outdoor safety hardening (extends L7)
+### O5. Outdoor safety hardening (extends L7) — ⏫ **PULLED FORWARD 12-12 = revisit step 1**
 Terrain handling, dynamic obstacles, and **GPS-loss failsafe → wheel/gyro dead-reckoning + reflex stop,
 never an uncontrolled state**. Caveat to design around: STL-19 is a **2D** lidar (fixed-height plane) — on
 uneven terrain it can miss low obstacles or read a slope as a wall; the forward 3D 336L covers that gap.
@@ -649,10 +674,10 @@ uneven terrain it can miss low obstacles or read a slope as a wall; the forward 
 3. **Fit the printed camera bracket, then run the 4-step as-built check** at the foot of
    `ros2_ws/launch/depth_to_scan.launch.py` (measure to the left IR imager, re-derive pitch/roll from
    `/camera/accel/sample`, restart rover-scan, tape-measure a `/scan` return). **Blocks L5.**
-4. **Crop the rover's own deck out of the depth cloud before the L5 Nav2 voxel layer** — at cam_z
+4. 🗄 **CLOSED 12-12 — effectively done (`ground_hazard` x_min 0.45, costmap min range 0.40)** — **Crop the rover's own deck out of the depth cloud before the L5 Nav2 voxel layer** — at cam_z
    0.305 with cam_x 0 the top plate fills the bottom ~third of the frame (11.5°/83 px). Harmless for
    `/scan` (±20 px band) but Nav2 would mark a permanent obstacle around its own nose.
-5. **Profile `wheel_odometry_node`** — 26.9% CPU for 100 Hz arithmetic is high, and it is in the
+5. 🗄 **DROPPED 12-12 (two Pis now)** — **Profile `wheel_odometry_node`** — 26.9% CPU for 100 Hz arithmetic is high, and it is in the
    autonomy path where L5 will need the headroom. Suspect the same unthrottled per-message logging
    pattern as tfmini / ros2_ws todo #17.
 6. ✅ **CONFIRMED 2026-09-09/10 — the VESCs DO doze off, and it is reproducible.** Measured
