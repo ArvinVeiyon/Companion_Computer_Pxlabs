@@ -1280,7 +1280,7 @@ To add a new service to the GCS Services panel, add it to `COMPANION_SERVICES` l
 | `v1.0.9` | `master` | `9e172fb` | 2026-05-10 | WFB-NG multi-adapter: video service_type udp_direct_tx→udp_proxy, dual NIC (wlx782288d993c0 + wlx782288d98f91) in WFB_NICS, fwmark table documented, peer restored in drone_tunnel/gs_tunnel (content commit `ea17fe4`) |
 | `v1.1.0` | `master` | `474e05e` | 2026-07-10 | GCS interface docs (Section 15, content commit `2087fce`), WFB-NG full drone config reference (Section 7), memory backup sync (MEMORY.md, GCS interface ref, rover odometry) |
 | `v1.2.0` | `master` | `740ebc7` | 2026-07-12 | WFB safe-apply watchdog (wfb-cfg-apply, 755 root:root) + wifibroadcast.cfg.default added to tracked System_files (§7) |
-| `v1.3.0` | `master` | `9f35273` | 2026-12-12 | Two-Pi rover (ROZ-NAV2), internet mode `pxlabs-wfb-wifi`, 350 W / RPM-mode ESCs, `TOOLS.md`, archive — notes `releases/v1.3.0.md` |
+| `v1.3.0` | `master` | `c7aded9` | 2026-12-12 | Two-Pi rover (ROZ-NAV2), internet mode `pxlabs-wfb-wifi`, 350 W / RPM-mode ESCs, `TOOLS.md`, archive — notes `releases/v1.3.0.md` |
 
 > **Commit column = the commit the tag points at** (`git rev-list -n1 <tag>`), re-verified 2026-07-26.
 > `v1.0.8`/`v1.0.9` previously listed their *content* commits (`a60791f` / `ea17fe4`), which are one
