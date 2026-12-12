@@ -1,3 +1,6 @@
+> **ARCHIVED 2026-12-12** — last entry 2026-08-29. Do not append; handoffs now come as `~/pxlabs_docs/HANDOFF_*.md`.
+> Paths inside that say `/home/roz/codex-work/COORDINATION.md` refer to its old location.
+
 # Cross-Side Coordination Log — Companion ↔ QGC PC
 
 Shared scratchpad between the two Claude instances working on this platform:

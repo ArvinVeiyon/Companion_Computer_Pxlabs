@@ -481,7 +481,7 @@ with `printf` (never `echo`). `PXLABSRunner` runs one command at a time, no time
 
 Internet mode (§7b) is driven by the WSL/Windows `pxlabs-companion-wifi` tool, not yet by G-Control.
 Adding a companion action: a branch in `pxlabs_cli.py` `companion_actions()` + a QML button — no C++.
-Cross-side handoffs: `COORDINATION.md`.
+Cross-side handoffs: `~/pxlabs_docs/HANDOFF_*.md` (old log: `archive/COORDINATION.md`).
 
 ## 12) Release History
 Tags and the release table: [`README.md`](README.md#release-history). Older material removed from this

@@ -1,9 +1,8 @@
 # Companion Computer — PX4 (Vind-Roz)
 
-> **Working on this platform with another Claude/agent?** Read and append to
-> [`COORDINATION.md`](COORDINATION.md) — the companion↔QGC-PC handoff log (current
-> versions, standing rules, open items). The two sides cannot see each other; that
-> file is the channel.
+> **Cross-side handoffs** (ground station ↔ companion) now arrive as dated files in
+> `~/pxlabs_docs/HANDOFF_*.md` on the companion. The old shared log (to 2026-08-29) is archived at
+> [`archive/COORDINATION.md`](archive/COORDINATION.md).
 
 Companion computer configuration, service files, and living documentation for the **Vind-Roz** platform — a Raspberry Pi 5 companion running PX4-based drone and rover builds.
 
@@ -18,7 +17,6 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 |---|---|---|
 | [`system_companion.md`](system_companion.md) | **Main reference** (revised 2026-12-12) — two-Pi layout, hardware, links, network, services, ROS 2 nodes, WFB-NG, internet mode, troubleshooting, rebuild | Anything about how this box is put together |
 | [`COMPANION_NOTES.md`](COMPANION_NOTES.md) | Working notes PXL-TERRA-COMP-001 — seed for the next manual revision; internet-mode detail and open items | Companion config changed — append here |
-| [`COORDINATION.md`](COORDINATION.md) | Companion ↔ QGC-PC handoff log: versions, standing rules, open items | Another agent is working the other side |
 | [`rc_configuration.md`](rc_configuration.md) | RC input and UAVCAN ESC output, as measured. §6 is the RC procedure | Channel mapping, kill switch (ch12) |
 
 ### Rover motion — ESCs, DroneCAN, config
@@ -64,6 +62,7 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 | [`archive/px4_vesc_dronecan_implementation.md`](archive/px4_vesc_dronecan_implementation.md) | 09-04 DroneCAN brake spec — the RC brake was removed 10-24 |
 | [`archive/pxlabs_release_note_v1.17.0-r2.1.md`](archive/pxlabs_release_note_v1.17.0-r2.1.md) | Draft r2.1 note (with `<FILL>` fields); the FC runs `a52c38b07d` |
 | [`archive/ldlidar_stl19_install_guide.md`](archive/ldlidar_stl19_install_guide.md) + `.patch` | STL-19 is gone; useful reference for the LDRobot D500 to come |
+| [`archive/COORDINATION.md`](archive/COORDINATION.md) | Companion ↔ QGC-PC handoff log, last entry 2026-08-29; replaced by `~/pxlabs_docs/HANDOFF_*.md` files |
 | [`archive/auto_sync_log.md`](archive/auto_sync_log.md) | Auto-sync change log (the sync script appends here now) |
 
 ### Not documentation
