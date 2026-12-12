@@ -60,7 +60,7 @@ This file is the single place on Terra's companion where facts are kept for the 
 
 NOTE: The rtl88x2eu driver ignores `disable_ht40` / `disable_vht` and connects at VHT 80 MHz. That is why ch149 is not allowed: an 80 MHz client there would cover WFB ch161.
 
-CAUTION: The router `Nilan_5GHz` has its channel set to Automatic. It moved from ch149 (2026-12-10) to ch36 (2026-12-12). If it moves back to ch149–165, internet mode will fail and roll back. Fix the router channel to ch36–48 to avoid this.
+CAUTION: The router `Nilan_5GHz` channel is now FIXED (2026-12-12, ch36). It was Automatic before and moved from ch149 (2026-12-10) to ch36 (2026-12-12). Keep it on ch36–48: on ch149–165 internet mode fails and rolls back.
 
 3.6 Configuration from Windows / WSL (2026-12-12): region and allowed channels are kept in `/etc/pxlabs/wfb-wifi.conf` (`WIFI_REGION_INTERNET`, `FREQS_ALLOWED`) and changed with `pxlabs-wfb-wifi config show | config set region IN|US|none | config set band24 on|off | config set ch5 "<channels>"`. From the GS: `pxlabs-companion-wifi config ... [--json]` or the Windows app 1.4 "Uplink settings". 5 GHz choices: ch36–64 and 100–128; ch149–165 can never be selected. In internet mode a change is re-applied live to the Wi-Fi adapter only; if Wi-Fi does not reconnect in 120 s or WFB is unhealthy, the previous config is restored. Planned: G-Control (QGC) integration using the `--json` form.
 
@@ -77,7 +77,8 @@ CAUTION: The router `Nilan_5GHz` has its channel set to Automatic. It moved from
 ## 5. Open items
 
 - [x] Install the 2026-12-12 script; add Nilan_5GHz; first internet-mode switch (2026-12-12).
-- [ ] Fix router Nilan_5GHz channel to ch36–48 (currently Automatic).
+- [x] Router Nilan_5GHz channel fixed (Vinoth, 2026-12-12); Terra verified on 5180 MHz (ch36) 06:41 UTC.
+- [x] 2.4 GHz removed from allowed channels (`config set band24 off`, 2026-12-12 06:50 UTC); allowed = ch36–64.
 - [ ] Longer soak: WFB loss with internet mode active and the rover moving.
 - [ ] G-Control integration of internet mode + uplink settings (`--json` CLI ready).
 - [ ] Runtime failover if the remaining WFB card drops (not implemented; log-only first).
