@@ -22,7 +22,7 @@
 | 4 | **`ground_hazard` into Nav2** — + slope vs GRAVITY (camera IMU) | Outdoors = kerbs, holes, slopes, grass: the "drivable path" part of the goal | step 7 (`/scan_3d` → planner), G4 terrain half |
 | 5 | **T4 (re-defined: blocked ⇒ STOP + report) + T5** ⇒ M2 | Point-and-go done | step 4 |
 | 6 | **N8 corridor-validity gate** (desk) · **N6** kill -9 test | Reflex fail-open; companion crash never tested | — |
-| 7 | **Position outdoors: GPS as aid** — ⚠️ is a GPS FITTED to the rover? (O2 says module TBD). With GPS, PX4 has position ⇒ the `eph` > 5 m ARMED REFUSAL and the 45-60 min bridge budget likely go away | Without position PX4 refuses armed AutoNav after ~45-60 min | O2, step 8 partly |
+| 7 | **Position outdoors: GPS as aid** — ✅ **GPS FITTED (operator 12-12) and SEEN by the FC: `vehicle_gps_position` 4.6 Hz, DroneCAN device_id 8748291 (0x857C03 = UAVCAN bus, node 124); `EKF2_GPS_CTRL`=7. 12-12 in the corridor: fix 0, 0 sats (indoors) ⇒ ⏭ first outdoor check = fix type, sats, eph, EKF using GPS.** With GPS, PX4 has position ⇒ the `eph` > 5 m ARMED REFUSAL and the 45-60 min bridge budget likely go away | Without position PX4 refuses armed AutoNav after ~45-60 min | O2, step 8 partly |
 | 8 | **360° lidar (D500)** — Nav2 source → reflex → localization | Needed before rotate-in-place / reverse into unseen ground | O1, step 6 |
 | 9 | **N1 health · N3 waypoints · N4 return-to-base (ours, via Nav2 — PX4 RTL has no avoidance) · N2 blocked/lost · registration watchdog** ⇒ M3 | Unattended | steps 9, G5, G6 |
 | 10 | **QGC map + click-to-go** | UI | step 10 |
@@ -641,7 +641,7 @@ RPi RX, no commands); `dtoverlay=uart3-pi5`, TF `base_link→base_laser` 0.18 m 
 - ⚠️ **`/scan` conflict**: lidar driver AND `depth_to_scan` both publish `/scan`. Fix: **lidar owns `/scan`**
   (SLAM + 360° costmap); remap depth to **`/scan_depth`** as a separate Nav2 costmap layer.
 
-### O2. Integrate the DroneCAN GPS (blocked on module choice + fitting) — ⏫ **PULLED FORWARD 12-12 (outdoor testing) = revisit step 7**
+### O2. Integrate the DroneCAN GPS ~~(blocked on module choice + fitting)~~ ✅ **FITTED + SEEN ON DRONECAN 12-12 (node 124, see revisit step 7)** — ⏫ **PULLED FORWARD 12-12 (outdoor testing) = revisit step 7**
 - DroneCAN/UAVCAN bus already live (VESC ESCs addr 10-13) → GPS is one more node on it.
 - PX4: enable `UAVCAN_ENABLE` (GPS subclass) + set `EKF2_GPS_CTRL` to fuse GPS (**FC param path, MAVLink-only,
   not DDS**). Verify `/fmu/out/vehicle_gps_position` populates + `vehicle_global_position` goes valid.
