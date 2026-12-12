@@ -25,4 +25,4 @@ Current gap (measured from config 12-12): costmap marks only 0.12–0.45 m heigh
 
 ## ✅ OPERATOR DECISION 2026-12-12 (after the measurement)
 - **~0.85 m floor blind zone is ACCEPTED.** The camera/plate mount stays as it is ("fixed for a reason"); moving it may come later, ⛔ **not now — don't propose it again unprompted.**
-- **Ground-hazard detection (patchy / uneven terrain) = a FUTURE ADD-ON**, not current work. Build it on the remembered-ground design above when the operator asks; thresholds (step / hole / slope / venue) still to be given then.
+- ❌ CORRECTED same day: ground-hazard detection is NOT future — operator wants it NOW with the current camera ("additional future" = additional FEATURE). v0.1 package `ros2_ws/src/ground_hazard` written 12-12 (OccupancyGrid in odom → Nav2 StaticLayer; NOT yet run live, NOT wired into Nav2). Thresholds in its yaml are PROVISIONAL (step/hole 4 cm, slope 12°).
