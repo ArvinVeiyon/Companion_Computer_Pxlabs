@@ -150,8 +150,9 @@ Requires: `pymavlink` (already installed)
 | `v1.0.9` | `master` | `9e172fb` | 2026-05-10 | WFB-NG multi-adapter: video udp_direct_tx→udp_proxy, dual NIC, fwmark documented (work in `ea17fe4`) |
 | `v1.1.0` | `master` | `474e05e` | 2026-07-10 | Section 15 GCS Interface (work in `2087fce`) + WFB-NG full drone config reference + memory backup sync |
 | `v1.2.0` | `master` | `740ebc7` | 2026-07-12 | WFB safe-apply watchdog (`wfb-cfg-apply`, 755 root:root) + `wifibroadcast.cfg.default` tracked |
+| `v1.3.0` | `master` | see tag | 2026-12-12 | Two-Pi rover (ROZ-NAV2), internet mode `pxlabs-wfb-wifi`, 350 W / RPM-mode ESCs, `TOOLS.md`, docs rewritten + archive — notes: [`releases/v1.3.0.md`](releases/v1.3.0.md) |
 
 > **Commit column = the commit each tag actually points at** (`git rev-list -n1 <tag>`), verified
 > 2026-07-26. Where the documenting/content commit differs it is named in the description — earlier
 > revisions of this table listed those content commits in the Commit column, which did not match the tags.
-> Latest tag: **`v1.2.0`**. `v1.0.0`–`v1.0.7` are on both `master` and `release`; `v1.0.8`+ are `master` only.
+> Latest tag: **`v1.3.0`** (its row reads "see tag": the tag points at the commit that adds the row). `v1.0.0`–`v1.0.7` are on both `master` and `release`; `v1.0.8`+ are `master` only.
