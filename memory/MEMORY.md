@@ -83,7 +83,7 @@ Both FPV-capable, port 6-2, **swap from QGC only**; LG Smart Cam current. ⛔ **
 📗 **`codex-work/README.md` = THE COMPANION DOC INDEX — open it before hunting for a doc.** ⚠️ distinct from `ros2_ws/docs/README.md` (autonomy side).
 `codex-work` → Companion_Computer_Pxlabs, branch **master** (origin/main stale); **docs live at the ROOT — rover/DroneCAN docs belong HERE, not `ros2_ws`** | `codex-relay` on vind-rly → Relay_Station_Pxlabs | `ros2_ws` → ArvinVeiyon/ros2_ws, on `main`.
 GCS: G-Control.exe → pxlabs_cli.exe → SSH relay:2222 → companion:22 | QGC: ArvinVeiyon/PXLABS_qgroundcontrol @ PXLABS-integration
-🔴🔴 **3 LIVE PATs STILL UNREVOKED (08-20 + classic ghp_ pasted 12-12): `~/git_key` + a CLASSIC scope-`repo` token in `~/.claude/history.jsonl`.** ⛔ **OPERATOR MUST REVOKE IN A BROWSER.** 🔑 **NEVER PASTE A SECRET INTO A PROMPT.** → `codexwork_token_in_remote`
+🔴🔴 **2 LIVE PATs STILL UNREVOKED (08-20; the 12-12 pasted classic ✅ revoked, 401): `~/git_key` + a CLASSIC scope-`repo` token in `~/.claude/history.jsonl`.** ⛔ **OPERATOR MUST REVOKE IN A BROWSER.** 🔑 **NEVER PASTE A SECRET INTO A PROMPT.** → `codexwork_token_in_remote`
 ## [SERVICE / TROUBLESHOOTING QUICK INDEX] → detail in setup_manual C, D2, E5
 **Service state → `reference_services`** (⚠️ `tfmini` DISABLED — enable for the DRONE · `rover-ekf-bridge` + `rover-nav2` DISABLED on purpose, manual start per run; 🔑 restarting `rover-nav2` IS the costmap clear). 🔴🔴 **`active` PROVES NOTHING — MEASURE RATES.**
 🔑 **THE ros2 CLI IS ITSELF AN UNRELIABLE RULER** — `node list` ghosts for minutes; `echo`/`hz` can return NOTHING on a live topic. Prove dead with `pgrep`; measure with a direct rclpy subscriber. → `this_machine`

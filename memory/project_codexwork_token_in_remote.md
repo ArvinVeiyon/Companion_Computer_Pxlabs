@@ -62,3 +62,4 @@ carried a token URL. No hits in its `.git/config`, and the relay has no `~/.gitc
 in cleartext.** Never paste a token into a prompt — reference a file path instead.
 
 **2026-12-12:** a 3rd token — a CLASSIC `ghp_…` — was pasted into the chat to create the v1.3.0 GitHub Releases (fine-grained one lacked Contents write). It is now in the session transcript ⇒ 🔴 **OPERATOR MUST REVOKE IT TOO.** Token file `~/.gh_release_token` shredded after use. Lesson: a release needs Contents: Read and write; editing a fine-grained token's perms in the web UI did not take.
+**2026-12-12 (later):** ✅ the pasted classic token is REVOKED — verified `GET /user` → 401. The 08-20 pair still counts as unrevoked until verified.
