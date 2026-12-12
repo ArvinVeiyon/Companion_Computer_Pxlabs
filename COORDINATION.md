@@ -229,7 +229,7 @@ Two new files in this repo, both written for you to turn into PX4-repo content:
   the elimination table (what died and by which measurement), the live SWD catch that settled it, the
   FlexSPI register measurements, the match against PX4 issue #27735, and the analysis traps that cost us
   time. §12 suggests a shape for the repo write-up.
-- **`pxlabs_release_note_v1.17.0-r2.1.md`** — paste-ready changelog entry for `PXLABS.md`, the three table
+- **`archive/pxlabs_release_note_v1.17.0-r2.1.md`** — paste-ready changelog entry for `PXLABS.md`, the three table
   updates it implies, and a short form for the GitHub tag description.
 
 **The finding, in one line:** the RT1176 boot ROM does not centre the FlexSPI DLL delay that samples the

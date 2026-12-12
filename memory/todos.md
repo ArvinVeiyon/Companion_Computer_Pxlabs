@@ -553,7 +553,7 @@ From `~/ros2_ws/docs/vision_streaming.md`; all three were agreed/designed but ne
 ## [ROVER AUTONAV] — added 2026-07-20 (see project_rover_autonav.md)
 
 ### 17. ✅ DONE 2026-10-30 — `camera_sw_node_obsolute.py` deleted (`ros2_ws` `063c614`) + its build copy; `shutdown_reboot_node_obsolute.py` deleted too.
-Local edits from the April STL-19 work: `~/codex-work/ldlidar_stl_local_edits_20260417.patch`.
+Local edits from the April STL-19 work: `~/codex-work/archive/ldlidar_stl_local_edits_20260417.patch`.
 
 ### 20. Revisit RO_YAW_RATE_P / RO_YAW_RATE_I after a real floor run (added 2026-07-21)
 ⚠️ **The "← NEXT ACTION" marker on this item was stale and has been removed** — it dated from
@@ -610,9 +610,9 @@ LDRobot STL-19: 360° 2D, **0.02-25 m, ~10 Hz** LaserScan; UART **ttyAMA3 @ 2304
 RPi RX, no commands); `dtoverlay=uart3-pi5`, TF `base_link→base_laser` 0.18 m (re-measure mount).
 - Hardware went to another team 2026-04-17 → **need the physical unit back first**.
 - Driver `ldlidar_stl_ros2` (node LD19) is **NOT in `ros2_ws/src` any more** (removed 04-17, verified 10-30) — re-clone,
-  then apply `codex-work/ldlidar_stl_local_edits_20260417.patch` (pthread include + hardcoded `/dev/ttyAMA3`).
+  then apply `codex-work/archive/ldlidar_stl_local_edits_20260417.patch` (pthread include + hardcoded `/dev/ttyAMA3`).
 - Steps: reconnect hw → re-clone + patch → enable `ttyAMA3` → build → install/enable `ldlidar.service` (unit template in
-  `codex-work/ldlidar_stl19_install_guide.md`).
+  `codex-work/archive/ldlidar_stl19_install_guide.md`).
 - ⚠️ **`/scan` conflict**: lidar driver AND `depth_to_scan` both publish `/scan`. Fix: **lidar owns `/scan`**
   (SLAM + 360° costmap); remap depth to **`/scan_depth`** as a separate Nav2 costmap layer.
 

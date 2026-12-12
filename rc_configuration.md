@@ -101,7 +101,7 @@ it before the arming subscription works would **remove the disarmed motor stop**
 
 Full evidence and the diagnosis method: §4 and §5 below, and the firmware work items (PX4 disarmed
 param · VESC `ArmingStatus` · brake from RC · guard deletion) in
-[`px4_vesc_dronecan_implementation.md`](px4_vesc_dronecan_implementation.md) §4.
+[`archive/px4_vesc_dronecan_implementation.md`](archive/px4_vesc_dronecan_implementation.md) §4.
 ⚠️ **The canonical parameter changelog is `setup_manual.md` §A7, which lives in the `ros2_ws` repo**
 (`ArvinVeiyon/ros2_ws`, `docs/setup_manual.md`) — cross-repo, so there is no link here on purpose.
 

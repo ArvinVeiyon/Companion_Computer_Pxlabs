@@ -1844,7 +1844,7 @@ drop-offs; for the forward avoidance that IS M2, the depth camera is the better 
 is not hardware-blocked either** — config + CPU. `indoor_mapping_plan.md` §113: **the STL-19 is
 assigned to the DRONE; the rover is camera-only** — a decision on record, not waiting for parts.
 ⚠️ It would not be quick anyway: `ldlidar_stl_ros2` is **no longer in `ros2_ws/src`** (patch at
-`codex-work/ldlidar_stl_local_edits_20260417.patch`) and **`slam_toolbox` is NOT installed here.**
+`codex-work/archive/ldlidar_stl_local_edits_20260417.patch`) and **`slam_toolbox` is NOT installed here.**
 🔑 Accepted permanent costs: **no rear/side coverage · a spin can never be cleared from a scan ·
 ~3 m usable range.** ⏭ The ONLY place a LiDAR would change the answer: **if M3 localization stays
 dead**, 2D lidar + `slam_toolbox` is the cheap CPU-light alternative to reviving RTAB-Map. M3

@@ -97,7 +97,7 @@ restores `controller_id` and `can_baud_rate` from the `.ram4` backup area *after
 (see `evidence/6fe2d789_persist_can_id.patch`). A wiped ESC still answers at its node ID — you lose
 the motor tune, not reachability.
 
-> `05deb3e8`, cited in `../px4_vesc_dronecan_implementation.md` as the firmware that was read,
+> `05deb3e8`, cited in `../archive/px4_vesc_dronecan_implementation.md` as the firmware that was read,
 > **does not exist in `PXLABS_BLDC_VESC6_MK5` even after `git fetch --unshallow`.**
 
 ## 5. Hard limits and pre-flight checks
@@ -330,7 +330,7 @@ of the transfer. Never flash with the FC armed.
 
 ## 10. Related
 
-- `../px4_vesc_dronecan_implementation.md` — the PX4↔VESC diagnosis and the Item A–E spec
+- `../archive/px4_vesc_dronecan_implementation.md` — the PX4↔VESC diagnosis and the Item A–E spec
 - `../rc_configuration.md` — RC mapping and the `UAVCAN_EC_MIN/MAX` rationale
 - `ros2_ws/docs/setup_manual.md` §A7 — the canonical PX4 parameter changelog
 - Firmware: `git@github.com:ArvinVeiyon/PXLABS_BLDC_VESC6_MK5.git`, branch

@@ -12,7 +12,7 @@ metadata:
 
 Traced 2026-09-14 against `~/apps/PX4-Autopilot` (`src/modules/rover_differential`,
 `src/lib/rover_control`). Extends [[scope_px4_params_by_control_flags]], which is the *rule*; this
-is the current *map*. Numbers in `codex-work/esc_px4_config_audit_20260914.md`.
+is the current *map*. Numbers in `codex-work/archive/esc_px4_config_audit_20260914.md`.
 
 ## 🔴 THE DECEL/ACCEL LIMITS SLEW THE MANUAL STICK — AND THE COLLISION REFLEX
 

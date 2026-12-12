@@ -10,7 +10,7 @@ metadata:
 
 # ESC config audit — the method that finds faults tuning cannot
 
-Full write-up with every number: **`codex-work/esc_px4_config_audit_20260914.md`**.
+Full write-up with every number: **`codex-work/archive/esc_px4_config_audit_20260914.md`**.
 Tools: `bldc_can/diag/config_audit.py` · `backup_live_configs.py` · `set_mcconf_field.py` ·
 `restore_rr_hall.py`. Related: [[vesc_can_flashing]], [[px4_rover_control_scope]].
 

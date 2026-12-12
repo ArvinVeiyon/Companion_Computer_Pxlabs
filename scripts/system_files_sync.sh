@@ -5,7 +5,7 @@ repo_root="/home/roz/codex-work"
 dest="$repo_root/System_files"
 list="$repo_root/System_files_list.txt"
 log="$repo_root/logs/system_files_sync.log"
-md_file="$repo_root/system_companion.md"
+md_file="$repo_root/archive/auto_sync_log.md"
 
 mkdir -p "$dest" "$(dirname "$log")"
 

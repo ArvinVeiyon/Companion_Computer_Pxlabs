@@ -16,39 +16,37 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 
 | Path | What it is | Read it when |
 |---|---|---|
-| [`system_companion.md`](system_companion.md) | **Main reference** — hardware, software stack, ROS 2 nodes, WFB-NG, services, topics | Anything about how this box is put together |
-| [`COORDINATION.md`](COORDINATION.md) | Companion ↔ QGC-PC handoff log: versions, standing rules, open items | Another agent is working the other side; append here |
-| [`rc_configuration.md`](rc_configuration.md) | RC input and UAVCAN ESC output, as measured | Channel mapping, kill switch, brake channel. §6 is the RC procedure |
-| [`pxlabs_release_note_v1.17.0-r2.1.md`](pxlabs_release_note_v1.17.0-r2.1.md) | Release note for the flashed PX4 build | Confirming what firmware is on the FC |
+| [`system_companion.md`](system_companion.md) | **Main reference** (revised 2026-12-12) — two-Pi layout, hardware, links, network, services, ROS 2 nodes, WFB-NG, internet mode, troubleshooting, rebuild | Anything about how this box is put together |
+| [`COMPANION_NOTES.md`](COMPANION_NOTES.md) | Working notes PXL-TERRA-COMP-001 — seed for the next manual revision; internet-mode detail and open items | Companion config changed — append here |
+| [`COORDINATION.md`](COORDINATION.md) | Companion ↔ QGC-PC handoff log: versions, standing rules, open items | Another agent is working the other side |
+| [`rc_configuration.md`](rc_configuration.md) | RC input and UAVCAN ESC output, as measured. §6 is the RC procedure | Channel mapping, kill switch (ch12) |
 
 ### Rover motion — ESCs, DroneCAN, config
 
 | Path | What it is | Read it when |
 |---|---|---|
-| [`esc_px4_config_audit_20260914.md`](esc_px4_config_audit_20260914.md) | **Latest full audit**: the RR hall-table fault and its fix, four-way ESC comparison, outstanding candidate faults, PX4 rover-param findings | Rover drives oddly; before changing any ESC or `RO_*` value |
-| [`px4_vesc_dronecan_implementation.md`](px4_vesc_dronecan_implementation.md) | PX4 ↔ VESC DroneCAN diagnosis and implementation spec | Wiring PX4 outputs to the ESCs |
 | [`bldc_can/README.md`](bldc_can/README.md) | VESC flashing over CAN/USB — **§5 has the brick derivation** | Before touching ESC firmware |
-| [`bldc_can/RESUME.md`](bldc_can/RESUME.md) | Where the RC-brake work stands; firmware hashes per wheel | Picking the brake work back up |
-| [`bldc_can/MOTOR_MAP.md`](bldc_can/MOTOR_MAP.md) | Motor ↔ node ID map (FR 10 · FL 11 · RR 12 · RL 13) | Any per-wheel work. ⛔ Never index ESCs by position |
+| [`bldc_can/RESUME.md`](bldc_can/RESUME.md) | ESC work state; firmware hashes per wheel | Picking ESC work back up |
+| [`bldc_can/MOTOR_MAP.md`](bldc_can/MOTOR_MAP.md) | Motor ↔ CAN address (FR 10 · FL 11 · RR 12 · RL 13) | Any per-wheel work. ⛔ Never index ESCs by position |
+| [`bldc_can/configs_by_motor/README.md`](bldc_can/configs_by_motor/README.md) | Per-motor config sets (live set = 350 W, `20261111_0047`) | Before restoring or comparing a wheel config |
 | [`bldc_can/configs_live/README.md`](bldc_can/configs_live/README.md) | What the captured-off-hardware configs are and are not | Before trusting any config XML |
-| [`companion_can_driver_status.md`](companion_can_driver_status.md) | The dropped MCP2515 CAN-HAT work and how to finish reverting it | ⛔ Only to revert. Do not reopen the debugging |
+| [`companion_can_driver_status.md`](companion_can_driver_status.md) | The dropped MCP2515 CAN-HAT work and the **unfinished** revert | ⛔ Only to finish the revert |
 
 ### Evidence — measured runs
 
 | Path | What it is |
 |---|---|
-| [`bldc_can/evidence/brake_floor_test_20260909.md`](bldc_can/evidence/brake_floor_test_20260909.md) | RC brake, loaded, on the floor |
-| [`bldc_can/evidence/brake_bench_test_20260909.md`](bldc_can/evidence/brake_bench_test_20260909.md) | RC brake, bench |
-| [`bldc_can/evidence/t2_autonav_floor_20260916.md`](bldc_can/evidence/t2_autonav_floor_20260916.md) | **T2 PASSED n=3, G3 closed.** The speed-dependent odom scale curve (3 tape points), and the 09-14 fault signature caught on the floor at full rate |
-| `bldc_can/evidence/*.csv` | Full-rate ESC logs. 2026-09-14 set: straight-line stops before/after the hall fix, sustained crawl, stand comparison. 2026-09-15/16 set (`t2_*`): the four T2 runs, incl. the end-of-stop current spike |
+| [`bldc_can/evidence/brake_floor_test_20260909.md`](bldc_can/evidence/brake_floor_test_20260909.md) | RC brake, loaded, on the floor (brake firmware since removed, 10-24) |
+| [`bldc_can/evidence/brake_bench_test_20260909.md`](bldc_can/evidence/brake_bench_test_20260909.md) | RC brake, run 1 (also loaded, despite the name) |
+| [`bldc_can/evidence/t2_autonav_floor_20260916.md`](bldc_can/evidence/t2_autonav_floor_20260916.md) | **T2 PASSED n=3, G3 closed.** Speed-dependent odom scale curve |
+| `bldc_can/evidence/*.csv` | Full-rate ESC logs (09-14 hall-fix set, 09-15/16 T2 set, 11-09 hold/stick set) |
 | `px4_param_backups/` | Full PX4 parameter dumps, QGC-loadable `.params` |
 
 ### Sensors and payload
 
 | Path | What it is |
 |---|---|
-| [`vision_multicam_companion.md`](vision_multicam_companion.md) | Multi-camera vision, companion side |
-| [`ldlidar_stl19_install_guide.md`](ldlidar_stl19_install_guide.md) | STL-19 LiDAR install (outdoor O1) |
+| [`vision_multicam_companion.md`](vision_multicam_companion.md) | Multi-camera vision, companion side (FPV here; the Orbbec moved to ROZ-NAV2 on 2026-11-28) |
 
 ### Relay station
 
@@ -56,78 +54,69 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 |---|---|
 | [`relay/RELAY_STATION_SETUP.md`](relay/RELAY_STATION_SETUP.md) | Relay station setup and operations |
 | [`relay/NETWORK_SETUP_PROCEDURE.md`](relay/NETWORK_SETUP_PROCEDURE.md) | Relay network bring-up runbook |
+| `Setup_Procedure_for_Relay_Station.docx` | Relay setup guide (Word) |
+
+### Archive — superseded, kept for reference
+
+| Path | Why it is archived |
+|---|---|
+| [`archive/esc_px4_config_audit_20260914.md`](archive/esc_px4_config_audit_20260914.md) | 09-14 audit of the 250 W / torque-mode setup. Motors, ESC mode and brake firmware have all changed since |
+| [`archive/px4_vesc_dronecan_implementation.md`](archive/px4_vesc_dronecan_implementation.md) | 09-04 DroneCAN brake spec — the RC brake was removed 10-24 |
+| [`archive/pxlabs_release_note_v1.17.0-r2.1.md`](archive/pxlabs_release_note_v1.17.0-r2.1.md) | Draft r2.1 note (with `<FILL>` fields); the FC runs `a52c38b07d` |
+| [`archive/ldlidar_stl19_install_guide.md`](archive/ldlidar_stl19_install_guide.md) + `.patch` | STL-19 is gone; useful reference for the LDRobot D500 to come |
+| [`archive/auto_sync_log.md`](archive/auto_sync_log.md) | Auto-sync change log (the sync script appends here now) |
 
 ### Not documentation
 
 | Path | What it is |
 |---|---|
-| `System_files/` | Tracked backups of live system config (mirrors `/etc/`, `/boot/`) |
+| `System_files/` | Tracked backups of live system config (mirrors `/etc/`, `/boot/`, `/usr/local/`) |
 | `System_files_list.txt` · `scripts/system_files_sync.sh` · `logs/` | Auto-backup file list, script, run log |
 | `memory/` | **Manual mirror** of the agent memory at `~/.claude/projects/-home-roz/memory/`. ⛔ Never `rsync --delete` — it is a union of two scopes |
-| `Setup_Procedure_for_Relay_Station.docx` | Relay setup guide (Word) |
 
 ## Quick Reference
 
-**Flight Controller:** Custom Pixhawk 6X-RT (NXP i.MX RT1176) — PX4 target `px4_fmu-v6xrt`
-**Companion:** Raspberry Pi 5 (8 GB), Ubuntu 24.04 LTS, ROS2 Jazzy
-**PX4 Version:** pxlabs-v1.17.0-2.0.0 (custom PXLABS build, git `a52c38b07d`, flashed 2026-05-31)
+**Vehicle:** rover Terra — two Pi 5s: **Vind-Roz** `10.10.10.10` (this repo: MAVLink, uXRCE, odometry,
+AutoNav mode, FPV, WFB) + **ROZ-NAV2** `10.10.10.11` (Orbbec camera, scans, Nav2).
+**Flight Controller:** custom Pixhawk 6X-RT (NXP i.MX RT1176), PX4 target `px4_fmu-v6xrt`
+**PX4:** custom PXLABS build, git **`a52c38b07d`** (tag `pxlabs-v1.17.0-r2-Beta`) — verify by hash
+**Companion:** Raspberry Pi 5 (8 GB), Ubuntu 24.04 LTS, ROS 2 Jazzy
 
-**UART Map:**
 | Port | Role | Baud |
 |---|---|---|
-| `/dev/ttyAMA0` | FC MAVLink → mavlink-router | 921600 |
-| `/dev/ttyAMA2` | TFmini lidar | 115200 |
-| `/dev/ttyAMA3` | STL-19 lidar (RX-only, disabled — unit with other team) | 230400 |
-| `/dev/ttyAMA4` | FC uXRCE-DDS → MicroXRCEAgent | 921600 |
+| `/dev/ttyAMA0` | FC TELEM2 MAVLink → mavlink-router | 921600 |
+| `/dev/ttyAMA4` | FC TELEM3 uXRCE-DDS → MicroXRCEAgent | 921600 |
+| `/dev/ttyAMA2` | TFmini (drone build only) | 115200 |
 
-**Network (2026-09-03):** mgmt/internet uplink = `wlx8c86dd5beed9`, static `192.168.1.240/24`
-(SSID `Nilan`) — measured 09-03 as a **TP-Link Archer T2U PLUS `2357:0120` (RTL8821AU)** on
-`rtl88xxau_wfb`, **not** the RTL8821CU / `wlx90de80d824d6` this file used to name.
-Onboard `wlan0` is **gone**, not merely down — `dtoverlay=disable-wifi-pi5` is live and
-`brcmfmac` is unloaded. Wired last resort on `eth0` (see below). Detail: `system_companion.md` §4.
+**Network (2026-12-12):** WFB-NG on two RTL8812EU cards (`wlx782288d993c0`, `wlx782288d98f91`),
+tunnel `drone-wfb` `10.5.5.87`. The external Wi-Fi uplink adapter was removed 2026-12-05; internet now
+comes from **internet mode** — one WFB card lent to Wi-Fi by `pxlabs-wfb-wifi` (`system_companion.md` §7b).
+`eth0` `10.10.10.10` = ROZ-NAV2 link + wired recovery. Onboard `wlan0` disabled.
 
-**Key Services:**
-| Service | Role |
-|---|---|
-| `mavlink.router.service` | MAVLink FC ↔ GCS/network |
-| `microxrce-agent.service` | uXRCE-DDS bridge FC ↔ ROS2 |
-| `rc_control_node.service` | RC input → camera switch + shutdown/reboot |
-| `vision_streaming.service` | FFmpeg camera → RTP → WFB-NG |
-| `tfmini.service` | TFmini lidar → `/fmu/in/distance_sensor` |
-| `ros2_px4_translation_node.service` | PX4 ↔ ROS2 message translation |
-| `system_files_sync.timer` | Daily auto-backup of config files to this repo |
-| `ext5v-logger.service` | 5 V rail / throttling / NIC-drop watchdog (2026-07-25) |
-| `rover-camera` · `rover-scan` · `rover-odometry` · `rover-autonav-mode` | Rover autonomy stack (all enabled, auto-start) |
-| `rover-ekf-bridge.service` | EV→EKF2 bridge — **disabled on purpose**, start by hand on the floor only |
+**Key services:** `mavlink.router` · `microxrce-agent` · `wifibroadcast@drone` · `vision_streaming` ·
+`rc_control_node` · `rover-odometry` · `rover-autonav-mode` · `ext5v-logger` · `nav2-peer-power` ·
+`pxlabs-wfb-wifi-guard` · `system_files_sync.timer`. `rover-ekf-bridge` is **disabled on purpose**
+(floor-only manual start). Camera/scan/Nav2 units run on ROZ-NAV2. Full table: `system_companion.md` §6.
 
-**Camera Switching (RC CH9):**
-- PWM 1012 / 1514 / 2014 → front / bottom / split — **STALE (2026-07-19):** device paths predate
-  the multicam upgrade (video0/2 are now Orbbec nodes; v2 guard rejects them). Migration to
-  aliases pending (todos #8). Current camera model: `vision_multicam_companion.md`
-- Config: `ros2_ws/src/rc_control/config/rc_mapping.yaml`
-
-**Vision streaming config** (remotely editable): `/etc/vision_streaming.conf`
+**RC:** arm ch5 · mode ch6 · camera ch9 · companion shutdown/reboot ch10 (1514/2014, hold 2 s) · **kill ch12**.
 
 ## Auto-Backup
 
-System config files are automatically synced to `System_files/` on boot and daily via `system_files_sync.timer`. Each sync creates a git commit and annotated tag `sync-YYYYMMDD-HHMM`.
+System config files are automatically synced to `System_files/` on boot and daily via `system_files_sync.timer`. Each sync creates a local git commit and annotated tag `sync-YYYYMMDD-HHMM` (not pushed) and appends to `archive/auto_sync_log.md`. Files holding Wi-Fi PSKs are never tracked. Detail: `system_companion.md` §10.
 
 ## Relay Station
 
 Relay (`vind-rly`) bridges WFB-NG to the ground station:
-- WFB tunnel: `gs-wfb` @ `10.5.5.77/24`
-- SSH port forward: relay `:2222` → drone `10.5.5.87:22`
-- GCS also SSHes relay directly (port 22) for WFB mode control via `wfb-rlyctl`
-- See `system_companion.md` §15 (GCS Interface) and `Setup_Procedure_for_Relay_Station.docx`
-- Relay docs: `ArvinVeiyon/Relay_Station_Pxlabs` (mirror at `~/codex-relay-mirror`)
+- WFB tunnel: relay `10.5.5.77/24`, companion `10.5.5.87/24`
+- SSH port forward: relay `:2222` → companion `:22` (autossh)
+- GCS also SSHes the relay directly for WFB mode control (`wfb-rlyctl`)
+- See `system_companion.md` §11 (GCS Interface). Relay repo: `ArvinVeiyon/Relay_Station_Pxlabs`
 
 ## Reaching the companion when the radio is down
 
-Every remote path above rides WFB, and there is no onboard Wi-Fi to fall back to. Since 2026-09-03
-`eth0` is a wired last resort: plug a cable in and use `ssh roz@10.10.10.10` (laptop side static
-`10.10.10.20/24`) or `ssh roz@Vind-Roz.local` (works with the laptop left on "automatic").
-It cannot disturb the normal uplink — DHCP route metric 300 vs the uplink's 50 — and boot never
-waits on it. Detail: `system_companion.md` §4/§8, `ros2_ws/docs/setup_manual.md` §E5b.
+Every remote path rides WFB. Plug a cable into `eth0` (it normally carries ROZ-NAV2 — unplug that or use
+a switch) and use `ssh roz@10.10.10.10` (laptop static `10.10.10.20/24`) or `ssh roz@Vind-Roz.local`.
+Detail: `system_companion.md` §8, `ros2_ws/docs/setup_manual.md` §E5b.
 
 ## PX4 MAVLink Utility
 

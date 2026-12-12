@@ -3,6 +3,10 @@
 Implemented: **2026-07-19** &nbsp;|&nbsp; Status: **deployed & tested on companion**
 Design/contract: `memory/project_vision_multicam_upgrade.md` &nbsp;|&nbsp; QGC-side work: **see §4c — 3 REQUIRED fixes in PXLABS_qgroundcontrol** (updated 2026-07-27)
 
+> **Update 2026-12-12:** the Orbbec Gemini 336L is no longer on this companion — it moved to **ROZ-NAV2**
+> (`10.10.10.11`) on 2026-11-28 with the camera/scan services. Only the LG Smart Cam (FPV) is on Vind-Roz now.
+> The id/alias scheme below still applies to the FPV camera.
+
 Replaces the fixed two-camera front/back model with N cameras identified by a
 **stable id**, user-renamable **aliases**, and free **primary/secondary (PiP)**
 selection — all driven from QGC.

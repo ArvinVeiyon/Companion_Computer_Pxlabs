@@ -12,7 +12,7 @@ metadata:
 
 Consolidated 2026-09-11 out of four overlong `MEMORY.md` lines. `MEMORY.md` keeps only the
 traps; the reasoning lives here. Related: [[project_vesc_can_flashing]], [[rover_odometry]],
-`codex-work/rc_configuration.md` §6, `codex-work/px4_vesc_dronecan_implementation.md`.
+`codex-work/rc_configuration.md` §6, `codex-work/archive/px4_vesc_dronecan_implementation.md`.
 
 ## 🔴🔴 OPEN FAULT 2026-10-24 — `esc_status` IS SILENT, AND IT IS THE *TELEMETRY* DIRECTION ONLY
 
