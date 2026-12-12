@@ -48,7 +48,7 @@ Host column: **VR** = Vind-Roz (this companion) · **any** = any machine with th
 | Program | Why not |
 |---|---|
 | `/usr/local/bin/Rozcam`, `/usr/local/bin/capture_image` | 🔴 **Contain a hard-coded SSH password** (`sshpass` to a ground PC). They also use stale `/dev/videoN` paths. Fix (key auth, camera ids) before tracking |
-| `/usr/local/bin/vision_config_manager.bak.*` (9 files), `vision_config_manager_v1.2.1` | Old versions; git history has them. Safe to delete: `sudo rm /usr/local/bin/vision_config_manager.bak.* /usr/local/bin/vision_config_manager_v1.2.1` |
+| ~~`/usr/local/bin/vision_config_manager.bak.*` (9 files), `vision_config_manager_v1.2.1`~~ | Old versions; git history has them. *(Deleted 2026-12-12; only the live v2.2.3 `vision_config_manager` remains)* |
 | `/usr/local/bin/mav*.py`, `MAVExplorer.py`, `magfit*.py`, … | Installed by `pymavlink`/`MAVProxy` (pip) — not ours |
 | `~/bin/claude-tmux.sh` | Personal session helper with a fixed resume id; the `claude()` wrapper in `~/.bashrc` replaces it |
 | `~/bin/post_reboot_check.sh` | One-off check for the 2026-07-26 reboot (Wi-Fi overlay); done |
