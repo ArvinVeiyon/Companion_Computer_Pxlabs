@@ -15,3 +15,10 @@ metadata:
 - ⏳ Waiting on: max step height (cm), max hole depth (cm), max slope (deg), first venue (indoor floor / outdoor yard).
 
 Current gap (measured from config 12-12): costmap marks only 0.12–0.45 m height ⇒ bumps < 12 cm and anything BELOW the floor are invisible. Related: [[project_deployment_architecture]], [[project_rover_autonav]].
+
+## 📏 MEASURED 2026-12-12, corridor, wall at ~2.3 m — WHERE THE DEPTH CAMERA FIRST SEES THE FLOOR
+- Camera z 0.305, x 0.00 in `base_link`; front edge x 0.345 ⇒ camera is 0.345 m BEHIND the front edge.
+- 🔴 **Something on the rover at x≈0.32, z 0.22–0.235 (front plate top edge, to be confirmed by the operator) BLOCKS every centre ray below ~−12°.** Nothing returns between −15° and the FOV's own lower edge (~−31°): those rays hit the body inside the 0.31 m min depth.
+- ⇒ **floor first seen ~1.2 m from camera (~0.85 m past the front edge), RELIABLE from ~1.65 m (~1.3 m past the edge).** Without the blockage the FOV alone would reach ~0.51 m from camera (~0.17 m past the edge).
+- ⇒ low obstacles / holes inside ~1.1 m of the front edge are INVISIBLE; only things above the line camera→plate edge show.
+- 🔑 Tilting the camera does NOT fix this (the blocker is fixed relative to the camera); the fixes are to lower/trim the blocker or move the camera forward/up. Script: `/tmp/floor_reach2.py` on ROZ-NAV2 (read-only).
