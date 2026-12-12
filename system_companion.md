@@ -93,9 +93,12 @@ The unpublished r2.1 release note is in `archive/`.
 `rov_ext`, `rov_manual`, `tfmini_sensor`. Autonomy docs index: `ros2_ws/docs/README.md`.
 
 ## 4) FC ↔ Companion Links
-Two serial links (photos: [1](https://github.com/user-attachments/assets/68a07aec-7102-4c8d-a0a8-d24fa5e90b43) ·
-[2](https://github.com/user-attachments/assets/1a59625f-f050-4db5-88c7-4eb773e40612) ·
-[3](https://github.com/user-attachments/assets/57de142a-e412-4ab2-ba98-4ae954682a10)):
+Two serial links:
+
+  <img width="1374" height="1378" alt="image" src="https://github.com/user-attachments/assets/68a07aec-7102-4c8d-a0a8-d24fa5e90b43" />
+
+  <img width="1500" height="1500" alt="sec" src="https://github.com/user-attachments/assets/1a59625f-f050-4db5-88c7-4eb773e40612" />
+  <img width="1500" height="1500" alt="RECENT" src="https://github.com/user-attachments/assets/57de142a-e412-4ab2-ba98-4ae954682a10" />
 
 | FC Port | Pi UART | Device | Pi pins (TX / RX) | Baud | PX4 side | Role |
 |---|---|---|---|---|---|---|
