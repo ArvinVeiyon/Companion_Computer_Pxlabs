@@ -50,3 +50,7 @@ home/roz/.tmux.conf
 home/roz/.claude/projects/-home-roz/memory/MEMORY.md
 etc/systemd/system/nav2-peer-power.service
 usr/local/bin/nav2-peer-poweroff
+usr/local/sbin/pxlabs-wfb-wifi
+etc/systemd/system/pxlabs-wfb-wifi-guard.service
+etc/pxlabs/wfb-wifi.conf
+etc/systemd/journald.conf.d/20-pxlabs-boot-debug.conf
