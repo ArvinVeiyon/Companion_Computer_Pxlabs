@@ -15,7 +15,7 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 
 | Path | What it is | Read it when |
 |---|---|---|
-| [`system_companion.md`](system_companion.md) | **Main reference** (revised 2026-12-12) — two-Pi layout, hardware, links, network, services, ROS 2 nodes, WFB-NG, internet mode, troubleshooting, rebuild | Anything about how this box is put together |
+| [`system_companion.md`](system_companion.md) | **Main reference** (updated in place 2026-12-12) — two-Pi layout, hardware, links, network, services, ROS 2 nodes, WFB-NG, internet mode, troubleshooting, rebuild | Anything about how this box is put together |
 | [`TOOLS.md`](TOOLS.md) | **Every script and installed tool**, with its safety class (read-only · host · FC · ESC · MOTION), host and usage. AutoNav tools: `ros2_ws/TOOLS.md` | Before running any script |
 | [`COMPANION_NOTES.md`](COMPANION_NOTES.md) | Working notes PXL-TERRA-COMP-001 — seed for the next manual revision; internet-mode detail and open items | Companion config changed — append here |
 | [`rc_configuration.md`](rc_configuration.md) | RC input and UAVCAN ESC output, as measured. §6 is the RC procedure | Channel mapping, kill switch (ch12) |
@@ -90,7 +90,7 @@ AutoNav mode, FPV, WFB) + **ROZ-NAV2** `10.10.10.11` (Orbbec camera, scans, Nav2
 
 **Network (2026-12-12):** WFB-NG on two RTL8812EU cards (`wlx782288d993c0`, `wlx782288d98f91`),
 tunnel `drone-wfb` `10.5.5.87`. The external Wi-Fi uplink adapter was removed 2026-12-05; internet now
-comes from **internet mode** — one WFB card lent to Wi-Fi by `pxlabs-wfb-wifi` (`system_companion.md` §7b).
+comes from **internet mode** — one WFB card lent to Wi-Fi by `pxlabs-wfb-wifi` (`system_companion.md` §7, *Internet uplink*).
 `eth0` `10.10.10.10` = ROZ-NAV2 link + wired recovery. Onboard `wlan0` disabled.
 
 **Key services:** `mavlink.router` · `microxrce-agent` · `wifibroadcast@drone` · `vision_streaming` ·
@@ -102,7 +102,7 @@ comes from **internet mode** — one WFB card lent to Wi-Fi by `pxlabs-wfb-wifi`
 
 ## Auto-Backup
 
-System config files are automatically synced to `System_files/` on boot and daily via `system_files_sync.timer`. Each sync creates a local git commit and annotated tag `sync-YYYYMMDD-HHMM` (not pushed) and appends to `archive/auto_sync_log.md`. Files holding Wi-Fi PSKs are never tracked. Detail: `system_companion.md` §10.
+System config files are automatically synced to `System_files/` on boot and daily via `system_files_sync.timer`. Each sync creates a local git commit and annotated tag `sync-YYYYMMDD-HHMM` (not pushed) and appends to `archive/auto_sync_log.md`. Files holding Wi-Fi PSKs are never tracked. Detail: `system_companion.md` §6d.
 
 ## Relay Station
 
@@ -110,7 +110,7 @@ Relay (`vind-rly`) bridges WFB-NG to the ground station:
 - WFB tunnel: relay `10.5.5.77/24`, companion `10.5.5.87/24`
 - SSH port forward: relay `:2222` → companion `:22` (autossh)
 - GCS also SSHes the relay directly for WFB mode control (`wfb-rlyctl`)
-- See `system_companion.md` §11 (GCS Interface). Relay repo: `ArvinVeiyon/Relay_Station_Pxlabs`
+- See `system_companion.md` §15 (GCS Interface). Relay repo: `ArvinVeiyon/Relay_Station_Pxlabs`
 
 ## Reaching the companion when the radio is down
 
