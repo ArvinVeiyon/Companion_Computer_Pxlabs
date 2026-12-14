@@ -327,3 +327,6 @@ The git log and the `sync-YYYYMMDD-HHMM` tags hold the same history with full di
 - A	System_files/etc/sudoers.d/pxlabs-wfb-wifi
 **2026-12-13 12:23**
 - M	System_files/home/roz/.claude/projects/-home-roz/memory/MEMORY.md
+**2026-12-14 21:57**
+- M	System_files/etc/pxlabs/wfb-wifi.conf
+- M	System_files/etc/vision_streaming.conf
