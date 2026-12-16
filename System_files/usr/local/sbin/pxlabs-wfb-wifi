@@ -6,7 +6,8 @@
 #   full-wfb  : every WFB adapter is used by wifibroadcast (default)
 #   internet  : exactly ONE selected WFB adapter becomes a Wi-Fi client on 2.4 GHz
 #               or 5 GHz ch52-64 (DHCP, saved networks by priority); the other(s) stay on WFB.
-#               5 GHz ch36-64 (ch36-48 via region IN in internet mode only); ch149-165 never (WFB band).
+#               5 GHz ch36-64 (ch36-48 via region IN in internet mode only); ch149 only with the 8812eu
+#               20 MHz cap (rtw_bw_mode=0) and >= 60 MHz from WFB; ch153-165 never (WFB band).
 #
 # WFB HAS PRIORITY. Every mode change is a transaction:
 #   snapshot -> apply -> WFB healthy (30 s) -> [Wi-Fi associated + IPv4 (40 s)]
@@ -79,6 +80,10 @@ FREQS_24=""; for _f in $FREQS_ALLOWED; do
   [ "$_d" -ge "$WFB_GUARD_SPACING_MHZ" ] && FREQS_24="$FREQS_24 $_f"
 done
 FREQS_24=${FREQS_24# }
+# [PXLABS] 2026-12-16 ch149 (5745) back, Vinoth OK: /etc/modprobe.d/8812eu-pxlabs.conf sets rtw_bw_mode=0, so the
+# driver cannot link wider than 20 MHz (it ignores wpa disable_ht40/vht). Without that cap 5745 is dropped here.
+BW_MODE=$(cat /sys/module/8812eu/parameters/rtw_bw_mode 2>/dev/null)
+case " $FREQS_24 " in *" 5745 "*) [ "$BW_MODE" = 0 ] || FREQS_24=$(echo " $FREQS_24 " | sed 's/ 5745 / /; s/^ //; s/ $//') ;; esac
 
 log()  { echo "$(date -u '+%F %T') [$$] $*" >> "$LOG"; }
 say()  { echo "$*"; log "$*"; }
@@ -469,7 +474,7 @@ cmd_net() {  # net list | net add B64SSID PRIO HIDDEN (psk on stdin) | net remov
 
 # ---- config (operator-settable; written to $CONF, which overrides the defaults above) ----------------
 REGION_CHOICES="IN US none"                       # none = keep the WFB region (BO) in internet mode
-CH5_CHOICES="36 40 44 48 52 56 60 64 100 104 108 112 116 120 124 128"   # all < 5650 MHz; 149-165 never
+CH5_CHOICES="36 40 44 48 52 56 60 64 100 104 108 112 116 120 124 128 149"   # 149 = needs 20 MHz cap; 153-165 never
 CH24="1 2 3 4 5 6 7 8 9 10 11 12 13"
 
 cfg_ch5_now() {  # configured 5 GHz channel numbers
@@ -517,14 +522,14 @@ cmd_config() {  # config show | config set region IN|US|none | config set ch5 "3
     ch5)
       ch5=""
       for c in $val; do
-        case " $CH5_CHOICES " in *" $c "*) ;; *) die "5 GHz channel $c not allowed (choices: $CH5_CHOICES; 149-165 = WFB band, never)";; esac
+        case " $CH5_CHOICES " in *" $c "*) ;; *) die "5 GHz channel $c not allowed (choices: $CH5_CHOICES; 153-165 = WFB band, never; 149 needs rtw_bw_mode=0)";; esac
         case " $ch5 " in *" $c "*) ;; *) ch5="$ch5 $c";; esac
       done
       ch5=${ch5# } ;;
     *) die "config set region|ch5|band24 VALUE" ;;
   esac
   [ "$b24" = on ] && for c in $CH24; do freqs="$freqs $((2407 + 5 * c))"; done
-  for c in $ch5; do f=$((5000 + 5 * c)); [ "$f" -lt 5650 ] && freqs="$freqs $f"; done
+  for c in $ch5; do f=$((5000 + 5 * c)); { [ "$f" -lt 5650 ] || [ "$f" -eq 5745 ]; } && freqs="$freqs $f"; done
   freqs=${freqs# }
   [ -n "$freqs" ] || die "no channels left — enable 2.4 GHz or pick at least one 5 GHz channel"
 

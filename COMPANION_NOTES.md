@@ -85,3 +85,9 @@ CAUTION: The router `Nilan_5GHz` channel is now FIXED (2026-12-12, ch36). It was
 - [ ] Rover cold-boot "no WFB on first switch-on" — unresolved; check `journalctl -b -1` after the next occurrence.
 - [ ] Old netplan stanza for the removed RTL8821CU still in `50-cloud-init.yaml` (harmless).
 - [ ] `system_files_sync` armed-check bug (any heartbeat on tcp:5760 counts as armed).
+
+## 2026-12-16 — Internet over one WFB card on router ch149 (20 MHz driver cap)
+- Router Nilan_5GHz is Airtel-locked to Auto (lands on ch149). 8812eu default rtw_bw_mode=33 linked 80 MHz on ch149 (covers WFB ch161).
+- Fix: /etc/modprobe.d/8812eu-pxlabs.conf `options 8812eu rtw_bw_mode=0` (20 MHz cap; WFB already 20 MHz, unaffected). pxlabs-wfb-wifi allows ch149 (5745) only while rtw_bw_mode=0 and >= 60 MHz from WFB; 153-165 never.
+- Verified 16:51 UTC: wlx782288d98f91 on Nilan_5GHz ch149 width 20 MHz, -66 dBm, 192.168.1.151; ~0.95 MB/s download; WFB on wlx782288d993c0 ch161 kept all sessions, 0 % ping loss (one 536 ms spike under load).
+- Backup + undo: ~/pxlabs_backup/2026-12-16_wifi_bw20/RESTORE.sh (then reboot).
