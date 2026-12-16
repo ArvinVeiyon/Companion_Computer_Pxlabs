@@ -19,7 +19,7 @@ Related: [[esc_config_audit]], [[vesc_tool_cli]], [[rover_odometry]], [[esc_tele
 ## 🔑 THE SPLIT — the wizard owns 24 FIELDS, EVERYTHING ELSE IS OURS
 
 ⛔ **"everything `foc_*` is the wizard's" IS WRONG.** 57 `foc_*` fields are deliberate policy —
-`foc_mtpa_mode` 1 (MTPA, enabled on all four 2026-09-26 — ⚠️ **DISABLED (0) 11-06 01:09, operator**), `foc_observer_type` 3, `foc_sat_comp_mode`
+`foc_mtpa_mode` 1 (MTPA, enabled on all four 2026-09-26 — ⚠️ **DISABLED (0) 11-06 01:09, operator — then RE-ENABLED (1) 11-09 17:08; =1 in every snapshot since, incl. 11-11 00:55**), `foc_observer_type` 3, `foc_sat_comp_mode`
 1, `foc_sl_erpm` 3000, `foc_openloop_rpm` 1200, the HFI block, the phase-filter block, `foc_pll_*`.
 The wizard's 24: `foc_motor_r/l/ld_lq_diff/flux_linkage`, `foc_observer_gain`, `foc_current_kp/ki`,
 `foc_hall_table__0..7`, and the nine current/voltage offsets. `ours.json` pins **169 of 198 mcconf +
