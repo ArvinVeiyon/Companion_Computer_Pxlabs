@@ -8,6 +8,8 @@
 #               or 5 GHz ch52-64 (DHCP, saved networks by priority); the other(s) stay on WFB.
 #               5 GHz ch36-64 (ch36-48 via region IN in internet mode only); ch149 only with the 8812eu
 #               20 MHz cap (rtw_bw_mode=0) and >= 60 MHz from WFB; ch153-165 never (WFB band).
+#               WFB-width-aware (2026-12-16): the 20 MHz client needs a >= 40 MHz EDGE gap to the range
+#               WFB really occupies (widest `bandwidth` in wifibroadcast.cfg); WFB >= 80 MHz => refused.
 #
 # WFB HAS PRIORITY. Every mode change is a transaction:
 #   snapshot -> apply -> WFB healthy (30 s) -> [Wi-Fi associated + IPv4 (40 s)]
@@ -62,8 +64,9 @@ FREQS_ALLOWED="2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462 2467 2472 
 # (same as BO) and enables ch36-48. Applied after WFB is healthy; rollback / full-wfb restarts WFB,
 # which sets BO again. Empty = never change the region.
 WIFI_REGION_INTERNET=IN
-WFB_CFG=/etc/wifibroadcast.cfg
+WFB_CFG=${WFB_CFG:-/etc/wifibroadcast.cfg}   # env override for --dry-run tests only (sudo env_reset strips it)
 WFB_GUARD_SPACING_MHZ=60   # client centre must be >= this from the WFB centre (20 MHz + 40 MHz gap)
+WFB_BW_MAX_INTERNET=40     # WFB wider than this => internet mode refused (80 MHz covers a whole VHT80 block)
 WFB_FREQ_FALLBACK=5805     # ch161, used if the WFB channel cannot be read
 # shellcheck source=/dev/null
 [ -f "$CONF" ] && . "$CONF"
@@ -74,10 +77,30 @@ wfb_freq() {  # centre MHz of the WFB channel from wifibroadcast.cfg (5 GHz chan
   elif [ -n "$ch" ] && [ "$ch" -ge 1 ] && [ "$ch" -le 13 ]; then echo $((2407 + 5 * ch))
   else echo "$WFB_FREQ_FALLBACK"; fi
 }
+wfb_bw() {  # widest `bandwidth = N` (any section, non-comment) in wifibroadcast.cfg; wfb_ng tunes the card to it
+  local b
+  b=$(sed -n 's/^[[:space:]]*bandwidth[[:space:]]*=[[:space:]]*\([0-9]\{1,3\}\).*/\1/p' "$WFB_CFG" 2>/dev/null | sort -n | tail -1)
+  echo "${b:-20}"
+}
+# [PXLABS] 2026-12-16 width-aware guard (handoff HANDOFF_2026-12-16_wfb_width_guard, same rule as the GS tool):
+# the old rule compared centres only and assumed WFB = 20 MHz. wfb_ng services.py: 20 = HT20, 40 = HT40+
+# (channel + the one above), 80 = the VHT80 block containing the channel. The 8812eu cap does NOT limit WFB.
 WFB_FREQ=$(wfb_freq)
-FREQS_24=""; for _f in $FREQS_ALLOWED; do
-  _d=$((_f - WFB_FREQ)); [ "$_d" -lt 0 ] && _d=$((-_d))
-  [ "$_d" -ge "$WFB_GUARD_SPACING_MHZ" ] && FREQS_24="$FREQS_24 $_f"
+WFB_BW=$(wfb_bw)
+case "$WFB_BW" in
+  20) WFB_LO=$((WFB_FREQ - 10)); WFB_HI=$((WFB_FREQ + 10)) ;;
+  40) WFB_LO=$((WFB_FREQ - 10)); WFB_HI=$((WFB_FREQ + 30)) ;;
+  *)  _ch=$(( (WFB_FREQ - 5000) / 5 )); _s=""
+      for _b in 36 52 100 116 132 149; do [ "$_b" -le "$_ch" ] && _s=$_b; done
+      if [ -n "$_s" ] && [ "$WFB_FREQ" -ge 5000 ]; then WFB_LO=$((5000 + 5 * _s - 10)); WFB_HI=$((5000 + 5 * _s + 70))
+      else WFB_LO=$((WFB_FREQ - WFB_BW / 2)); WFB_HI=$((WFB_FREQ + WFB_BW / 2)); fi ;;
+esac
+WFB_GUARD_GAP_MHZ=$((WFB_GUARD_SPACING_MHZ - 20))   # edge gap; 20+20 MHz => identical to the old centre rule
+FREQS_24=""; for _f in $FREQS_ALLOWED; do   # client is 20 MHz: [f-10, f+10]
+  if [ $((_f + 10)) -le "$WFB_LO" ]; then _g=$((WFB_LO - _f - 10))
+  elif [ $((_f - 10)) -ge "$WFB_HI" ]; then _g=$((_f - 10 - WFB_HI))
+  else _g=-1; fi
+  [ "$_g" -ge "$WFB_GUARD_GAP_MHZ" ] && FREQS_24="$FREQS_24 $_f"
 done
 FREQS_24=${FREQS_24# }
 # [PXLABS] 2026-12-16 ch149 (5745) back, Vinoth OK: /etc/modprobe.d/8812eu-pxlabs.conf sets rtw_bw_mode=0, so the
@@ -402,7 +425,9 @@ cmd_begin() {  # begin internet CARD [--dry-run] | begin full-wfb [--dry-run]
     rest=""; for n in $(current_nics); do [ "$n" = "$card" ] || rest="$rest $n"; done; rest=${rest# }
     [ -n "$rest" ] || die "would leave WFB with zero adapters"
     [ -s "$NETS" ] || die "no saved networks — add one first (net add)"
-    echo "PLAN internet: Wi-Fi on $card (allowed $FREQS_24 MHz @20 MHz, WFB $WFB_FREQ MHz; DHCP, $(grep -c . "$NETS") saved network(s)); WFB_NICS '$(current_nics)' -> '$rest' (all WFB TX/RX on '$rest')"
+    [ "$WFB_BW" -le "$WFB_BW_MAX_INTERNET" ] || die "WFB bandwidth is $WFB_BW MHz ($WFB_LO-$WFB_HI MHz) — internet mode refused; reduce bandwidth to 20 on every WFB node"
+    [ -n "$FREQS_24" ] || die "no allowed client channel is >= ${WFB_GUARD_GAP_MHZ} MHz (edge) from WFB $WFB_LO-$WFB_HI MHz — change ch5/band24 or set WFB bandwidth to 20"
+    echo "PLAN internet: Wi-Fi on $card (allowed $FREQS_24 MHz @20 MHz, WFB $WFB_FREQ MHz @$WFB_BW MHz = $WFB_LO-$WFB_HI; DHCP, $(grep -c . "$NETS") saved network(s)); WFB_NICS '$(current_nics)' -> '$rest' (all WFB TX/RX on '$rest')"
   else
     [ "$(committed_mode)" = full-wfb ] && [ "$(current_nics)" = "$WFB_ALL_NICS" ] && die "already in full-wfb mode"
     echo "PLAN full-wfb: stop Wi-Fi uplink; WFB_NICS '$(current_nics)' -> '$WFB_ALL_NICS'"
@@ -489,6 +514,9 @@ cmd_config_show() {
   echo "region_wfb=$(sed -n "s/^[[:space:]]*wifi_region[[:space:]]*=[[:space:]]*['\"]\{0,1\}\([A-Z0-9]\{2\}\).*/\1/p" "$WFB_CFG" 2>/dev/null | tail -1)"
   echo "wfb_freq=$WFB_FREQ"
   echo "wfb_channel=$(( (WFB_FREQ - 5000) / 5 ))"
+  echo "wfb_bandwidth=$WFB_BW"
+  echo "wfb_low=$WFB_LO"
+  echo "wfb_high=$WFB_HI"
   echo "guard_mhz=$WFB_GUARD_SPACING_MHZ"
   echo "band24=$(cfg_band24_now)"
   echo "ch5=$(cfg_ch5_now)"
@@ -571,8 +599,12 @@ cmd_guard() {  # boot guard (pxlabs-wfb-wifi-guard.service)
   esac
   card=$(committed_mode | awk '{print $2}')
   [ -n "$card" ] || { log "guard: full-wfb, nothing to guard"; return; }
-  for _ in $(seq 1 "$GUARD_WFB_WAIT_S"); do wfb_healthy "$(current_nics)" && { log "guard: internet mode, WFB healthy"; set_internet_region; wpa_cli -i "$card" reconfigure >/dev/null 2>&1; return; }; sleep 1; done
-  log "guard: WFB NOT healthy ${GUARD_WFB_WAIT_S}s after boot in internet mode — returning $card to WFB (full-wfb)"
+  if [ "$WFB_BW" -gt "$WFB_BW_MAX_INTERNET" ]; then
+    log "guard: internet mode but WFB bandwidth $WFB_BW MHz ($WFB_LO-$WFB_HI) — returning $card to WFB (full-wfb)"
+  else
+    for _ in $(seq 1 "$GUARD_WFB_WAIT_S"); do wfb_healthy "$(current_nics)" && { log "guard: internet mode, WFB healthy"; set_internet_region; wpa_cli -i "$card" reconfigure >/dev/null 2>&1; return; }; sleep 1; done
+    log "guard: WFB NOT healthy ${GUARD_WFB_WAIT_S}s after boot in internet mode — returning $card to WFB (full-wfb)"
+  fi
   wifi_stop_all; set_wfb_nics "$WFB_ALL_NICS"; echo full-wfb > "$MODEF"
   systemctl restart "$WFB_UNIT"
   wait_wfb "$WFB_ALL_NICS" "$WFB_CHECK_S" && snapshot && log "guard: full-wfb restored, WFB healthy" \

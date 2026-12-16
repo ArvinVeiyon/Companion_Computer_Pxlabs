@@ -890,12 +890,18 @@ while the other keeps WFB. Never 0 WFB cards.
   automatic rollback to full-wfb.
 - **Region:** WFB sets `BO` at every start. In internet mode, after WFB is healthy, the script sets **`IN`** (keeps
   5725–5875 MHz at 30 dBm, opens ch36–48). Rollback / full-wfb restarts WFB ⇒ `BO` again.
-- **Channels:** client ≥ 60 MHz from the live WFB channel; **ch149–165 always refused** (rtl88x2eu ignores
-  `disable_ht40`/`disable_vht` and links at VHT80, which would cover ch161). 2.4 GHz is allowed in config but the
-  8812EU cards are deaf on 2.4 GHz in hardware.
+- **Channels:** the 20 MHz client needs a **≥ 40 MHz edge gap to the range WFB really occupies** *(width-aware
+  since 2026-12-16: widest `bandwidth` in `/etc/wifibroadcast.cfg`; 20 = c±10, 40 = HT40+ c−10..c+30, 80 = the
+  whole VHT80 block)*. At WFB 20 MHz this equals the old "≥ 60 MHz centre" rule. **WFB ≥ 80 MHz ⇒ internet mode
+  refused**, and the boot guard returns an internet-mode boot to full-wfb. `config show` prints `wfb_bandwidth`,
+  `wfb_low`, `wfb_high`. **ch149 allowed only while `rtw_bw_mode`=0** (`/etc/modprobe.d/8812eu-pxlabs.conf`,
+  2026-12-16: rtl88x2eu ignores `disable_ht40`/`disable_vht`, obeys only this module cap); **ch153–165 never**.
+  2.4 GHz is allowed in config but the 8812EU cards are deaf on 2.4 GHz in hardware.
 - Control from the GS: `pxlabs-companion-wifi status | mode internet --card IFACE | mode full-wfb | net … | config … [--json] | rollback`
   (WSL repo `WSL_Ground_Station_Pxlabs/tools/companion_wifi/`) or the Windows app *PXLABS_Companion_WiFi* 1.4.
 - State 2026-12-12: **internet mode**, `wlx782288d98f91` on Nilan_5GHz ch36 (`192.168.1.151`), WFB on `wlx782288d993c0`.
+  2026-12-16: same cards, router now on **ch149 at 20 MHz** (driver cap). Full width reasoning: GS repo
+  `docs/WIFI_CHANNEL_WIDTH.md` (copy in `~/pxlabs_docs/`).
 - Open: router channel on Automatic (pin to ch36–48); G-Control integration; no runtime failover if the remaining WFB
   card drops. Full notes: `COMPANION_NOTES.md` §3–5.
 
