@@ -330,3 +330,5 @@ The git log and the `sync-YYYYMMDD-HHMM` tags hold the same history with full di
 **2026-12-14 21:57**
 - M	System_files/etc/pxlabs/wfb-wifi.conf
 - M	System_files/etc/vision_streaming.conf
+**2026-12-16 22:23**
+- M	System_files/etc/default/wifibroadcast
