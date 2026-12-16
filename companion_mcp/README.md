@@ -67,3 +67,4 @@ not (and must not be) exposed to the internet. Open the same chat in the Desktop
 Pipe `initialize`, `tools/list` and `tools/call` lines into `python3 companion_mcp.py`; 2026-12-17: all 5 tools OK,
 `.git`, `~/git_key`, `/etc/pxlabs/wfb-wifi-networks`, a non-allowlisted unit and `../../` names all refused.
 v1.1 (same day): `thread` tool + outbox; self-tested.
+✅ **Claude Desktop connected 2026-12-17 00:24 IST** (key-based SSH from `10.5.5.78`, set up by the WSL Claude). Check a live session on the companion: `pgrep -af "[c]ompanion_mcp.py"`.

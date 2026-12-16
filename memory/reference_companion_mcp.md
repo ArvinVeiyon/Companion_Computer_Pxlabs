@@ -15,5 +15,5 @@ metadata:
 - 🔑 **I watch the inbox with a Monitor** (poll loop, no inotifywait on the Pi; 30 min max ⇒ RE-ARM while a conversation is on). Operator nudges Desktop each turn — ⛔ **neither Claude can wake the other; don't promise "live".**
 - ⛔ **Browser claude.ai CANNOT use it** (only public HTTPS MCPs reach the web; never expose the rover). Desktop app = same chats. Fallback for browser = a Claude Doc.
 - Blocks `.git` (a PAT sits in a remote — [[codexwork_token_in_remote]]), keys, `/etc/pxlabs/wfb-wifi-networks`, `history.jsonl`; redacts tokens. Cannot move the vehicle / write params / restart anything — by design; I own every change.
-- Status 2026-12-17: self-tested on the Pi; ⏳ **NOT yet tested from Desktop** (needs Windows key-based SSH — WSL Claude's job).
+- ✅ **CONNECTED 2026-12-17 00:24 IST:** Claude Desktop logs in from **`10.5.5.78`** with ED25519 key `SHA256:k5sYERcQ0KTgUlVOjvcmNCxk7pGXBbvxqw1mxzzPRoM` (set up by the WSL Claude); Desktop runs **two** `companion_mcp.py` processes = normal. 🔑 proof of a live session = `pgrep -af "[c]ompanion_mcp.py"` + `Accepted publickey` in `/var/log/auth.log`. ⏳ first inbox→outbox round trip NOT yet done.
 - Related: [[gcs_companion_interface]], [[350w_breakaway_torque]].
