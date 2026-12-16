@@ -8,6 +8,7 @@ Scope = a MAILBOX + read-only status. It can NOT drive the vehicle, write PX4/ES
 params, restart services or run arbitrary commands.
   list_docs / read_doc : handoffs + docs under ALLOWED_ROOTS (.git, venvs and secret files blocked, tokens redacted)
   write_reply          : write a .md into ~/pxlabs_docs/inbox/ (the only writable place)
+  thread               : the conversation so far (inbox + outbox, time order)
   status               : uptime, 5 V rail, throttling, key services, Wi-Fi uplink mode
   journal              : last N journal lines of an allowlisted unit
 
@@ -23,7 +24,8 @@ import time
 
 HOME = pathlib.Path.home()
 DOCS = HOME / 'pxlabs_docs'
-INBOX = DOCS / 'inbox'
+INBOX = DOCS / 'inbox'      # Desktop -> companion (write_reply)
+OUTBOX = DOCS / 'outbox'    # companion -> Desktop (written by the companion Claude)
 ALLOWED_ROOTS = [DOCS, HOME / 'codex-work', HOME / 'ros2_ws' / 'docs']
 BLOCKED_PARTS = {'.git', 'venv', '__pycache__', 'node_modules'}
 BLOCKED_NAMES = re.compile(r'(wfb-wifi-networks|wpa_supplicant.*\.conf|git_key|id_rsa|id_ed25519|\.pem$|\.key$|history\.jsonl|\.env$)')
@@ -104,6 +106,21 @@ def t_write_reply(args):
     return f'{"overwrote" if existed else "wrote"} {f} ({len(text)} chars). The companion Claude reads ~/pxlabs_docs/inbox/ when the operator asks it to.'
 
 
+def t_thread(args):
+    """inbox (Desktop -> companion) + outbox (companion -> Desktop) merged, oldest first."""
+    n = max(1, min(int(args.get('last', 20)), 100))
+    items = []
+    for box, who in ((INBOX, 'Desktop  -> companion'), (OUTBOX, 'companion -> Desktop ')):
+        if box.is_dir():
+            for f in box.glob('*.md'):
+                first = next((l.strip() for l in f.read_text(errors='replace').splitlines()
+                              if l.strip() and not l.startswith('<!--')), '')
+                items.append((f.stat().st_mtime, who, f'{box.name}/{f.name}', first[:100]))
+    items.sort()
+    lines = [f'{time.strftime("%m-%d %H:%M:%S", time.localtime(t))}  {who}  {name}  | {first}' for t, who, name, first in items[-n:]]
+    return '\n'.join(lines or ['(no messages yet)']) + '\n\nRead one with read_doc("<box>/<file>").'
+
+
 def t_status(_args):
     lines = [f'host: {run(["hostname"])}   now: {time.strftime("%Y-%m-%d %H:%M:%S %Z")}',
              f'uptime: {run(["uptime"])}',
@@ -136,6 +153,8 @@ TOOLS = {
     'write_reply': (t_write_reply, 'Write a Markdown reply/handoff into ~/pxlabs_docs/inbox/ for the companion Claude. The ONLY write this server allows.',
                     {'type': 'object', 'properties': {'name': {'type': 'string', 'description': 'File name, e.g. REPLY_2026-12-17_350W_initial_torque.md'},
                                                       'content': {'type': 'string'}}, 'required': ['name', 'content']}),
+    'thread': (t_thread, 'The conversation with the companion Claude so far: inbox (yours) and outbox (its replies) in time order, with first lines. Check this first.',
+               {'type': 'object', 'properties': {'last': {'type': 'integer', 'description': 'how many messages (default 20, max 100)'}}}),
     'status': (t_status, 'Read-only companion health: uptime, power/throttling, key services, WFB / Wi-Fi uplink mode.',
                {'type': 'object', 'properties': {}}),
     'journal': (t_journal, 'Last N lines (max 300) of the systemd journal for an allowlisted companion service.',
@@ -143,7 +162,8 @@ TOOLS = {
 }
 
 INSTRUCTIONS = ('Mailbox to the PXLABS rover companion computer (Raspberry Pi "Terra"). Read handoffs with list_docs/read_doc '
-                '(start with ~/pxlabs_docs), answer with write_reply (lands in ~/pxlabs_docs/inbox/). Read-only otherwise: '
+                '(start with ~/pxlabs_docs and outbox/00_HOW_TO_TALK.md), answer with write_reply (lands in ~/pxlabs_docs/inbox/, the companion Claude watches it); '
+                'see the conversation with thread, read replies from outbox/ with read_doc. Read-only otherwise: '
                 'this server cannot move the vehicle or change any parameter. The companion Claude Code session owns all changes.')
 
 
@@ -156,7 +176,7 @@ def handle(msg):
         want = params.get('protocolVersion')
         return {'protocolVersion': want if want in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
                 'capabilities': {'tools': {}},
-                'serverInfo': {'name': 'pxlabs-companion', 'version': '1.0.0'},
+                'serverInfo': {'name': 'pxlabs-companion', 'version': '1.1.0'},
                 'instructions': INSTRUCTIONS}
     if method == 'ping':
         return {}

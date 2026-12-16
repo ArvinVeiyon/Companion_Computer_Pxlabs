@@ -36,6 +36,7 @@ Host column: **VR** = Vind-Roz (this companion) · **any** = any machine with th
 | Program | Class | What it does |
 |---|---|---|
 | `/usr/local/sbin/pxlabs-wfb-wifi` | 🟡 HOST | Internet mode: lends one WFB card to Wi-Fi, with automatic rollback. `status · mode internet --card IF · mode full-wfb · net · config · rollback · log`. Detail: `system_companion.md` §7 *Internet uplink* |
+| `companion_mcp/companion_mcp.py` | 🟢 READ (+ writes only `~/pxlabs_docs/inbox/`) | Claude Desktop ⇄ companion mailbox, started by Desktop over SSH. `list_docs · read_doc · write_reply · thread · status · journal`. Detail + setup: `companion_mcp/README.md` |
 | `/usr/local/sbin/wfb-cfg-apply` | 🟡 HOST | Applies a new `wifibroadcast.cfg` with a confirm-or-rollback watchdog. Called by the GCS. `system_companion.md` §7 |
 | `/usr/local/bin/vision_config_manager` | 🟡 HOST | Camera list / apply / alias / params; rewrites `/etc/vision_streaming.conf` and restarts the video. Called by RC CH9 and the GCS. `vision_multicam_companion.md` |
 | `/usr/local/bin/ext5v-logger` | 🟢 READ | Service: logs the 5 V rail, throttle flags and NIC TX drops every 2 s to `/var/log/ext5v/` |
