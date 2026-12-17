@@ -1,5 +1,26 @@
 # 350 W 14-pole geared — the live config set
 
+## 🔧 LIVE ON THE ROVER: `20261217_2305` — **TRIAL, not yet the restore point**
+
+Read off all four boards 2026-12-17 23:05 (mcconf + appconf). Field-by-field against
+`20261111_0047`: **the only change is `s_pid_ki` 0.004 → 0.01 on all four** (plus the six
+`foc_offsets_*`, which the firmware rewrites at startup). appconf is identical.
+
+| Evidence 2026-12-17 | `s_pid_ki` 0.004 | `s_pid_ki` 0.01 |
+|---|---|---|
+| RL held at 500 ERPM, motor current at 1.0 s | 7.4 A | **11.0 A** |
+| RL free spin at 300 ERPM, 1-6 s | -59…524 ERPM (surges) | -93…512 ERPM (no change) |
+| Indoor tiles, FC log 668 | not run | ~22 turns of spot pivots, 0 stalls ≥ 0.3 s, 0 ESC faults |
+
+⚠️ **Tiles are easier ground:** pivot current was about half that of the 2026-12-13 outdoor drive
+(log 660, 26 stalls). ⛔ Do not credit the pivot result to `s_pid_ki` until it is repeated outdoors.
+
+- **Restore point = `20261111_0047`** (operator, 2026-11-11). To undo only this trial:
+  `diag/set_mcconf_field.py <port> --expect-id <10|11|12|13> s_pid_ki 0.004`.
+- `ours.json` deliberately still pins 0.004, so `check_ours.py` reports **one functional deviation
+  per wheel** until the outdoor test passes.
+- The sections below are history from 2026-10-24.
+
 ## ✅ THE RESTORE POINT — the current set: `20261024_1527`
 
 **This is the set to use, and it is floor-proven.** Read off all four boards at 15:27 on 2026-10-24,

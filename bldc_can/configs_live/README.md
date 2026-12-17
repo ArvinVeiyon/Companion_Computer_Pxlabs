@@ -29,6 +29,10 @@ That closes the September open item where no post-flash readback hash was ever r
 | `s_pid_ramp_erpms_s` | **20000** | ⛔⛔ **LEAVE IT. Tried 2000 on 2026-09-13 and REVERTED the same night.** 2000 did soften the neutral hard-brake but went SLUGGISH off the line, and — decisive — 🔴 **this is a DIFFERENTIAL drive: the ramp limits how fast the two sides can DIVERGE, so it throttles YAW ONSET and every turn goes long.** ⚠️ SYMMETRIC by construction (`utils_step_towards`, same step both ways) ⇒ it can never give a soft stop with a snappy launch |
 | `s_pid_kd`, `s_pid_ki` | 0.0001 / 0.004 | unchanged — one variable at a time |
 
+> ⚠️ **2026-12-17:** the table above is the 2026-09-13 state. `s_pid_ki` is on TRIAL at 0.01 on all four
+> (set `20261217_2305`) → `../configs_by_motor/350W_14pole_geared/README.md`.
+
+
 ## ⛔ Do not repeat these dead ends
 
 - **`s_pid_min_erpm` 0 is wrong.** Worst dither measured (0.69 rpm scatter, 0.63% of at-rest

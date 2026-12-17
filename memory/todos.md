@@ -8,6 +8,14 @@
 
 ---
 
+# ⏭⏭ 2026-12-18 — OUTDOOR PIVOT TEST of `s_pid_ki` 0.01 (operator plan, 12-17)
+- ⬜ Same ground as 2026-12-13, same load. Kill-switch check at standstill → slow fwd/back → 3 stops from walking pace → 360s gentle, then harder. Centre the stick within 1-2 s of a stall (no motor thermistors).
+- ⬜ Compare with FC log 660 (26 stalls, FR+RL). **Pass** ⇒ `ours.json` `s_pid_ki` 0.01 + promote set `20261217_2305`. **Fail** ⇒ 0.004 back, record the reason. → `350w_breakaway_torque`
+- ⬜ **Lidar D500 (STL-19P) ARRIVED 12-17, NOT fitted:** waits for a micro-USB DATA cable. USB on ROZ-NAV2. Proposed mount: directly above the Gemini (`base_link` x 0, y 0), scan ≈ 37 cm, front mark forward; tape the real heights first. Do not move the Gemini.
+- ⬜ Weigh the rover per wheel (never weighed).
+
+---
+
 # 🔄🔄 AUTONAV REVISIT — OPERATOR, 2026-12-12. **THIS ORDER SUPERSEDES THE 11-10 TABLE BELOW (kept as history).**
 > Operator: **"we test outdoor mostly, no more indoor, due to safety concern."** ⇒ test venue = OUTDOOR.
 > ⚠️ Whether the PRODUCT venue changes too (09-21 said "INDOOR FIRST") is NOT yet stated — ask before re-scoping the product.
@@ -23,7 +31,7 @@
 | 5 | **T4 (re-defined: blocked ⇒ STOP + report) + T5** ⇒ M2 | Point-and-go done | step 4 |
 | 6 | **N8 corridor-validity gate** (desk) · **N6** kill -9 test | Reflex fail-open; companion crash never tested | — |
 | 7 | **Position outdoors: GPS as aid** — ✅ **GPS FITTED (operator 12-12) and SEEN by the FC: `vehicle_gps_position` 4.6 Hz, DroneCAN device_id 8748291 (0x857D03 = UAVCAN bus, node 125); `EKF2_GPS_CTRL`=7. 12-12 in the corridor: fix 0, 0 sats (indoors) ⇒ ⏭ first outdoor check = fix type, sats, eph, EKF using GPS.** With GPS, PX4 has position ⇒ the `eph` > 5 m ARMED REFUSAL and the 45-60 min bridge budget likely go away | Without position PX4 refuses armed AutoNav after ~45-60 min | O2, step 8 partly |
-| 8 | **360° lidar (D500)** — Nav2 source → reflex → localization | Needed before rotate-in-place / reverse into unseen ground | O1, step 6 |
+| 8 | **360° lidar (D500)** ✅ *arrived 12-17, not fitted* — Nav2 source → reflex → localization | Needed before rotate-in-place / reverse into unseen ground | O1, step 6 |
 | 9 | **N1 health · N3 waypoints · N4 return-to-base (ours, via Nav2 — PX4 RTL has no avoidance) · N2 blocked/lost · registration watchdog** ⇒ M3 | Unattended | steps 9, G5, G6 |
 | 10 | **QGC map + click-to-go** | UI | step 10 |
 | — | DESK, parallel, LOWER than before: saved-map relocalization 0/20 | Outdoor localization leans on GPS first; still needed for a pre-built-map mission | step 5, G1 |

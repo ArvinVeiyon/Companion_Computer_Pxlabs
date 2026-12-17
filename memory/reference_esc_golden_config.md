@@ -16,6 +16,11 @@ board by `controller_id`, archives both configs, prints functional vs cosmetic d
 current-loop bandwidth, the wizard output, and a COVERAGE line).
 Related: [[esc_config_audit]], [[vesc_tool_cli]], [[rover_odometry]], [[esc_telemetry]].
 
+🔧 **LIVE 2026-12-17 = set `20261217_2305` = `20261111_0047` + `s_pid_ki` 0.004 → 0.01 on all four (TRIAL).**
+`ours.json` still pins 0.004 ON PURPOSE ⇒ 1 functional deviation per wheel is EXPECTED. Outdoor pass ⇒
+change `ours.json` and promote the set; fail ⇒ write 0.004 back. History: `s_pid_ki` 0.008 was tried on all
+four 2026-11-09 16:27-17:07 and reverted, **reason never recorded**. → [[350w_breakaway_torque]]
+
 ## 🔑 THE SPLIT — the wizard owns 24 FIELDS, EVERYTHING ELSE IS OURS
 
 ⛔ **"everything `foc_*` is the wizard's" IS WRONG.** 57 `foc_*` fields are deliberate policy —
