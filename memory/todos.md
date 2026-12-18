@@ -13,6 +13,8 @@
 - ⬜ Compare with FC log 660 (26 stalls, FR+RL). **Pass** ⇒ `ours.json` `s_pid_ki` 0.01 + promote set `20261217_2305`. **Fail** ⇒ 0.004 back, record the reason. → `350w_breakaway_torque`
 - ⬜ **Lidar D500 (STL-19P) ARRIVED 12-17, NOT fitted:** waits for a micro-USB DATA cable. USB on ROZ-NAV2. Proposed mount: directly above the Gemini (`base_link` x 0, y 0), scan ≈ 37 cm, front mark forward; tape the real heights first. Do not move the Gemini.
 - ⬜ Weigh the rover per wheel (never weighed).
+- ⬜ **CAMERA FRONT MOUNT (12-18/19, operator decision) → `project_camera_front_mount`.** CAMMOUNT v1.1 designed by Desktop (lens x 0.330, z 0.332, LEVEL). ⏭ operator: print + fit, tape lens x/z/tilt, decide USB cable (90° plug recommended) + GPS position → me: camera TF in all files, wall check, standoff re-run before armed. 🔴 deck 0.267 (tape) vs 0.235 in config — resolve from the tape.
+- ⬜ 12-18 pre-check, still open: at 21:46 the ESCs looked UNPOWERED (`/odom` 0 Hz, `read_values.py` found no VESC) and GPS had no fix (indoors). The 12-18 outdoor `s_pid_ki` pivot test above: NOT run in the 12-18 session that I saw (status unknown — ask).
 
 ---
 

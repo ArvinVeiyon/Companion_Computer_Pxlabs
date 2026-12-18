@@ -1,8 +1,11 @@
 ---
 name: project-ground-hazard-design
-description: 2026-12-12 operator design intent for terrain/hole/uneven-surface detection + path planning — front camera only, REMEMBER seen ground, forward/reverse/360 motion. Thresholds still pending.
+description: "2026-12-12 operator design intent for terrain/hole/uneven-surface detection + path planning — front camera only, REMEMBER seen ground, forward/reverse/360 motion. Thresholds still pending."
 metadata:
+  node_type: memory
   type: project
+  originSessionId: aabd428e-0585-4738-9961-02db618460b3
+  modified: 2026-12-18T21:05:06.001Z
 ---
 
 **Operator, 2026-12-12:** wants path planning + detection of holes / uneven surface + front obstacles.
@@ -24,5 +27,5 @@ Current gap (measured from config 12-12): costmap marks only 0.12–0.45 m heigh
 - 🔑 Tilting the camera does NOT fix this (the blocker is fixed relative to the camera); the fixes are to lower/trim the blocker or move the camera forward/up. Script: `/tmp/floor_reach2.py` on ROZ-NAV2 (read-only).
 
 ## ✅ OPERATOR DECISION 2026-12-12 (after the measurement)
-- **~0.85 m floor blind zone is ACCEPTED.** The camera/plate mount stays as it is ("fixed for a reason"); moving it may come later, ⛔ **not now — don't propose it again unprompted.**
+- ~~**~0.85 m floor blind zone is ACCEPTED.** The camera/plate mount stays as it is ("fixed for a reason"); moving it may come later, ⛔ **not now — don't propose it again unprompted.**~~ 🔄 **SUPERSEDED 2026-12-18: the operator decided to MOVE the camera to the front edge, LEVEL (CAMMOUNT v1.1) → [[camera_front_mount]].** The 12-19 CAD says the 12-12 "blocker at x≈0.32" is most likely the deck lift hole (fan cover below), not the plate edge; v1.1 closes that hole.
 - ❌ CORRECTED same day: ground-hazard detection is NOT future — operator wants it NOW with the current camera ("additional future" = additional FEATURE). v0.1 package `ros2_ws/src/ground_hazard` written 12-12 (OccupancyGrid in odom → Nav2 StaticLayer; NOT yet run live, NOT wired into Nav2). Thresholds in its yaml are PROVISIONAL (step/hole 4 cm, slope 12°).
