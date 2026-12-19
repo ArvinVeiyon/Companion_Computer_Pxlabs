@@ -8,7 +8,12 @@
 
 ---
 
-# ⏭⏭ 2026-12-18 — OUTDOOR PIVOT TEST of `s_pid_ki` 0.01 (operator plan, 12-17)
+# ⏭⏭ 2026-12-19 — NEXT = MANUAL RC FIELD TEST (operator). AutoNav field test NOT yet.
+- ⬜ Manual field test at ki 0.01: outdoor pivots (vs log 660) · crawl 0.1/0.2/0.35 m/s · 3 taped stops from 0.35. Start `ros2_ws/tools/field_record.sh start <label>` on ROZ-NAV2 first; pull ULogs after. → `350w_breakaway_torque`
+- ⬜ Before any AUTONAV field run: (1) disarmed restart of `rover-autonav-mode` (crashed 12-19 18:56, registration refused while armed) · (2) `mode.hpp` reflex geometry for the 12-19 front camera mount (`kFrontOverhang` 0.337 STALE, ~0.038) — operator go · (3) Nav2/`scan_3d` self-filters re-derive · (4) wall check at a TAPED distance · (5) standoff re-run · (6) outdoor safety basics (12-12 step 1). → `camera_front_mount`
+- ✅ 12-19: camera TF live for the front mount (`a6fe477`), docs updated (`11d951f`), field recorder added (`becfdf6`). Auto-tuner: [[vesc_autotune]] (mine; D then E; manual run first).
+
+# 🗄 2026-12-18 — OUTDOOR PIVOT TEST of `s_pid_ki` 0.01 (operator plan, 12-17) — ❌ NOT RUN on 12-18 (no FC log); carried into the 12-19 item above
 - ⬜ Same ground as 2026-12-13, same load. Kill-switch check at standstill → slow fwd/back → 3 stops from walking pace → 360s gentle, then harder. Centre the stick within 1-2 s of a stall (no motor thermistors).
 - ⬜ Compare with FC log 660 (26 stalls, FR+RL). **Pass** ⇒ `ours.json` `s_pid_ki` 0.01 + promote set `20261217_2305`. **Fail** ⇒ 0.004 back, record the reason. → `350w_breakaway_torque`
 - ⬜ **Lidar D500 (STL-19P) ARRIVED 12-17, NOT fitted:** waits for a micro-USB DATA cable. USB on ROZ-NAV2. Proposed mount: directly above the Gemini (`base_link` x 0, y 0), scan ≈ 37 cm, front mark forward; tape the real heights first. Do not move the Gemini.

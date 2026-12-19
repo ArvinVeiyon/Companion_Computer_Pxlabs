@@ -8,6 +8,9 @@ metadata:
   modified: 2026-09-20T09:01:45.064Z
 ---
 
+🎥 **FIELD LOGGING (2026-12-19):** FC ULog = arm→disarm (`SDLOG_MODE` 0; ESC ~170 Hz, sticks 5 Hz, GPS 5 Hz) — pull with `codex-work/scripts/fc_ulog/ulog_get.py` ON ROZ-NAV2 (FC USB is there). ROS side = **`ros2_ws/tools/field_record.sh start <label> | status | stop`** on ROZ-NAV2 → `~/rover_data/field/` (mcap, no images, ~25 MB/min; live-checks /scan /odom camera-IMU esc_status vehicle_status_v1 manual_control_setpoint). `ext5v-logger` runs on BOTH Pis. Journals persistent on both.
+🔴 **12-19 18:56: `rover-autonav-mode` FAILED — 20× "Registration failed" while ARMED (Manual skids), systemd start-limit hit ⇒ AutoNav NOT registered.** Fix = disarmed restart + handshake check (needs sudo).
+
 last verified: 2026-05-09 — mavlink.router + microxrce-agent both active, FC client connected, DDS topics negotiated
 
 mavlink.router.service   → FC MAVLink↔GCS via ttyAMA0 | cfg: /etc/mavlink-router/main.conf
