@@ -8,6 +8,8 @@ metadata:
   modified: 2026-09-01T18:43:00.609Z
 ---
 
+# ✅ RC CH10 SHUTDOWN/REBOOT REMOVED 2026-12-21 (operator: not needed; ros2_ws rc_control). ch10 does nothing now — this file is HISTORY.
+
 # The "uXRCE connection reboots the companion" symptom is RC CH10 — 2026-08-16
 
 **SYMPTOM (cost two sessions):** connect the FC uXRCE-DDS UART (`ttyAMA4`) → the **companion

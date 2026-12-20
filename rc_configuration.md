@@ -20,8 +20,8 @@ Status: **all values below were READ FROM THE FC or MEASURED LIVE**, not copied 
 | `NAV_RCL_ACT` | 6 | disarm on RC loss |
 
 Observed stick assignment: **ch2 = throttle, ch4 = steering, ch3 unused** (static 1001), ch1 static 1500.
-**ch10 is the companion power channel** — 2014 = reboot, 1514 (middle) = shutdown, 1011 (down) = safe.
-🔑 **Check ch10 before debugging any companion restart.** → `project_rc_ch10_reboots_companion`
+~~**ch10 is the companion power channel** — 2014 = reboot, 1514 (middle) = shutdown, 1011 (down) = safe.~~ ✅ **REMOVED 2026-12-21** (operator: not needed; `ros2_ws` rc_control) — ch10 now does nothing on the companion.
+🔑 *(history, before 12-21)* **Check ch10 before debugging any companion restart.** → `project_rc_ch10_reboots_companion`
 
 ## 2. Channel 2 (throttle) calibration — as read from the FC
 
@@ -154,7 +154,7 @@ Values are the ones this vehicle actually runs; §1–§4 above are the measured
 
 ### 6.0 Before you start
 
-* 🔴 **CH10 IS THE COMPANION POWER CHANNEL. Put it DOWN (1011) before switching the TX on.**
+* ~~🔴 **CH10 IS THE COMPANION POWER CHANNEL. Put it DOWN (1011) before switching the TX on.**~~ Removed 2026-12-21.
   2014 = reboot the companion, 1514 (middle) = shut it down. Get this wrong and you will spend an
   hour debugging a "companion fault" that you caused with a switch.
 * **Rover on stands, wheels off the ground.** Every step below can spin a motor.

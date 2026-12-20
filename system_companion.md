@@ -367,7 +367,7 @@ optional secondary cam ────────────┘    PiP overlay
     the Orbbec depth node, so the v2 guard rejects these calls (loud error, no silent failure).
     Phase D (todos #8) migrates `rc_mapping.yaml` to aliases (FPV / NAV-COLOR).
   - Camera config is **remotely configurable** by editing `rc_mapping.yaml` and restarting the node
-- **Function 2 — Shutdown/reboot via RC:**
+- **Function 2 — Shutdown/reboot via RC: ✅ REMOVED 2026-12-21** (operator: not needed). History below:
   - RC channel: CH10 (index 9), tolerance ±100 PWM, hold_time 2.0 s
   - PWM: 1514 → shutdown, 2014 → reboot (must hold for 2 s); 1011 = safe. 🔑 Check CH10 before debugging an
     unexpected companion restart — a journal that just stops (no shutdown sequence) exonerates it.
@@ -448,7 +448,7 @@ shares the DDS domain. Only two of the fifteen are Python.
 | 7 | `autonav_mode` — PX4 external mode **+ the collision reflex** (+ no-pivot guard, 2026-11-29: `\|yaw\| ≤ \|v\|/0.30 m`, applied after the reflex) | `autonav_mode` | C++ | `rover-autonav-mode.service` ✅ |
 | 8 | `rover_ekf_bridge` — `/odom` → EKF2 EV velocity | `rover_ekf_bridge` | C++ | `rover-ekf-bridge.service` ⛔ manual, floor only |
 | 9-14 | `controller_server` (DWB) · `planner_server` · `behavior_server` · `bt_navigator` · `velocity_smoother` · `lifecycle_manager` | stock Nav2 | C++ | `rover-nav2.service` ⛔ manual |
-| 15 | `rc_control_node` — CH9 camera / CH10 shutdown-reboot | `rc_control` | **Python** | `rc_control_node.service` ✅ |
+| 15 | `rc_control_node` — CH9 camera (CH10 shutdown-reboot removed 12-21) | `rc_control` | **Python** | `rc_control_node.service` ✅ |
 
 > *(updated 2026-12-12)* **Where they run now:** rows 2–5 and 9–14 (camera, TF, scans, Nav2) run on **ROZ-NAV2**;
 > rows 1, 6, 7, 8, 15 on this box. Nav2 on ROZ-NAV2 uses `nav2_forward_flat.yaml`; the `/cmd_vel` watchdog (0.5 s) in
@@ -919,7 +919,7 @@ while the other keeps WFB. Never 0 WFB cards.
 | Symptom | First check |
 |---|---|
 | Box silent — alive? | `tail -2 /var/log/ext5v/ext5v.csv` — a row from the last 2 s ⇒ alive. Before ever cutting power |
-| Unexpected companion reboot/shutdown | RC **CH10** first (§6b) |
+| Unexpected companion reboot/shutdown | ~~RC CH10~~ removed 12-21 — check `journalctl -b -1` for who ran shutdown |
 | No MAVLink | `ttyAMA0` wiring + PX4 MAVLink instance. If DDS still flows the FC is alive — reboot it over DDS (`bldc_can/diag/fc_reboot.py`) |
 | No DDS / no `/fmu/out/*` | 0 RX bytes on `ttyAMA4` with the agent stopped ⇒ wiring (pins 32/33) |
 | WFB down | `wifibroadcast@drone`; then the GCS end |

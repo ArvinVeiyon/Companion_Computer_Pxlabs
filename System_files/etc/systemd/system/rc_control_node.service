@@ -1,6 +1,6 @@
 # /etc/systemd/system/rc_control_node.service
 [Unit]
-Description=RC Control (camera + shutdown) Node
+Description=RC Control (FPV camera switch) Node
 After=network.target
 
 [Service]

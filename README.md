@@ -98,7 +98,7 @@ comes from **internet mode** — one WFB card lent to Wi-Fi by `pxlabs-wfb-wifi`
 `pxlabs-wfb-wifi-guard` · `system_files_sync.timer`. `rover-ekf-bridge` is **disabled on purpose**
 (floor-only manual start). Camera/scan/Nav2 units run on ROZ-NAV2. Full table: `system_companion.md` §6.
 
-**RC:** arm ch5 · mode ch6 · camera ch9 · companion shutdown/reboot ch10 (1514/2014, hold 2 s) · **kill ch12**.
+**RC:** arm ch5 · mode ch6 · camera ch9 · ~~companion shutdown/reboot ch10~~ (removed 2026-12-21) · **kill ch12**.
 
 ## Auto-Backup
 
