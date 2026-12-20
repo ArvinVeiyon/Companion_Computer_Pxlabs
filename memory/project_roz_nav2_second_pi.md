@@ -86,7 +86,9 @@ Link-local 169.254.x on eth0 CHANGES with machine-id — don't use it. Direct ca
 ## ✅ 12-20 22:4x — D500 LIDAR WORKS (operator reconnected; mounted on the TOP COVER)
 - Measured: `/scan_lidar` **7.8 Hz, 502 pts/scan, 0-360° @0.72°, 94 % valid**, no driver errors; hand-run `ros2 launch ~/ros2_ws/launch/d500_lidar.launch.py` (ttyUSB0 = CP2102), stops cleanly. NOT a service yet; TF still unpublished.
 - ✅ **YAW MEASURED 12-20 by the operator's BOOK TEST (`codex-work/scripts/lidar_find_front.py`): front = lidar 352-357°, right = 263-267°, back = 179-187° (left not seen) ⇒ lidar 0° = rover FRONT (±5°), angles CCW = ROS convention ⇒ TF yaw ≈ 0.** ❌ My earlier camera-/scan match ("front = lidar 90°") was WRONG — room symmetry aliased it; ⛔ don't trust a scan-shape match for yaw.
-- ⚠️ 3 thin returns (3-4 cm) at 0.43-0.58 m on the rover's **RIGHT** (lidar 252/274/286°) — asked operator: rover parts (⇒ mask) or room objects. Still needed for TF: x/y/z of the lidar on the top cover.
+- ✅ **TF SET 12-20 (`d500_lidar.launch.py` defaults, UNCOMMITTED on ROZ-NAV2): x 0.331, y 0.0475 (= camera lens; lidar sits ON TOP of the Gemini, front edge — operator), z 0.37 = ESTIMATE (lens 0.332 + ~0.04; operator won't tape — "rest you need to do"), yaw 0, publish_tf true.** Verified live `base_link→lidar_link`. Thin returns 0.43-0.58 m on the right = 3-4 cm, outside rover width ⇒ furniture legs, no mask.
+- 🔴 **Straight ahead: lidar 1.26 m vs camera `/scan` 2.85 m** (same x; lidar plane 0.37 inside camera band) ⇒ something ~1.3 m ahead at ~37 cm the camera MISSES — asked operator what it is.
+- ⚠️ `timeout -s INT ros2 launch d500…` once left `ldlidar_stl_ros2_node` ORPHANED ⇒ after a hand-run always `pgrep -af "[l]dlidar"` and kill. `systemd/rover-lidar.service` exists (uncommitted, not installed).
 - (earlier, before reconnect:) DEVICE NOT ENUMERATING (bad cable)
 - D500 fitted ABOVE the Gemini on ROZ-NAV2; powered + spinning, but **0 kernel USB events on replug ⇒ cable** (charge-only/dead).
   Operator replacing it. Not on the companion either. Adapter VID:PID still unknown (expect CP2102 `10c4:ea60` / CH340).
