@@ -83,7 +83,11 @@ Link-local 169.254.x on eth0 CHANGES with machine-id — don't use it. Direct ca
 - **Spin guard** → see [[project_rover_autonav]] / `todos.md` item 3: `PreferForward` added (`cd3a046`) but it is NOT a pivot
   guard; the real guard is in `autonav_mode` (`5f167e4`). Keep/drop PreferForward = operator, pending.
 
-## 🟡 12-20 — D500 LIDAR: DRIVER READY, DEVICE NOT ENUMERATING (bad cable)
+## ✅ 12-20 22:4x — D500 LIDAR WORKS (operator reconnected; mounted on the TOP COVER)
+- Measured: `/scan_lidar` **7.8 Hz, 502 pts/scan, 0-360° @0.72°, 94 % valid**, no driver errors; hand-run `ros2 launch ~/ros2_ws/launch/d500_lidar.launch.py` (ttyUSB0 = CP2102), stops cleanly. NOT a service yet; TF still unpublished.
+- **Yaw ESTIMATE (matched vs camera `/scan`, 0.08 m median mismatch): rover FRONT = lidar 88-90° ⇒ lidar 0° faces rover RIGHT** — ⏳ operator to confirm. Tool `codex-work/scripts/lidar_obstacles.py` (sectors, clusters, yaw match).
+- ⚠️ 3 thin returns (3-4 cm) **0.43-0.58 m directly BEHIND** the lidar — asked operator: rover parts (⇒ mask) or room objects.
+- (earlier, before reconnect:) DEVICE NOT ENUMERATING (bad cable)
 - D500 fitted ABOVE the Gemini on ROZ-NAV2; powered + spinning, but **0 kernel USB events on replug ⇒ cable** (charge-only/dead).
   Operator replacing it. Not on the companion either. Adapter VID:PID still unknown (expect CP2102 `10c4:ea60` / CH340).
 - **Depth vs lidar A/B (10 s, `/tmp/depthq.py` on ROZ-NAV2): NO INTERFERENCE.** on→off→on flicker 9.4→1.7→1.8 %
