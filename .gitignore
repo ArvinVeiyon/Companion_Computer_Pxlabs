@@ -17,3 +17,4 @@ bldc_can/configs_live/_*.xml
 # 2026-12-12: Wi-Fi secrets — never mirror (PSKs). Track only etc/pxlabs/wfb-wifi.conf.
 System_files/etc/wpa_supplicant/
 System_files/etc/pxlabs/wfb-wifi-networks
+__pycache__/

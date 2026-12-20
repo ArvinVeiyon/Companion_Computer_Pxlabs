@@ -1,0 +1,10 @@
+# Allow bubblewrap to create user namespaces (Ubuntu 24.04 restricts them).
+# Added 2026-12-21 for the Codex CLI read-only sandbox (~/bin/ask_codex.sh).
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+
+  include if exists <local/bwrap>
+}

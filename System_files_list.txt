@@ -56,3 +56,4 @@ etc/pxlabs/wfb-wifi.conf
 etc/modprobe.d/8812eu-pxlabs.conf
 etc/systemd/journald.conf.d/20-pxlabs-boot-debug.conf
 usr/local/bin/ext5v-report
+etc/apparmor.d/bwrap

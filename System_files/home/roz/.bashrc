@@ -150,10 +150,33 @@ claude() {
         return $?
     fi
 
+    # Session already exists: ASK before joining (added 2026-12-21). Joining
+    # mirrors the SAME Claude in every window, so /exit in one kills it in all.
     if tmux has-session -t "$session" 2>/dev/null; then
-        echo "  → attaching to tmux session '$session'  (Ctrl-b d to detach)"
-        tmux attach -t "$session"
-        return $?
+        local clients choice def
+        clients=$(tmux list-clients -t "$session" 2>/dev/null | wc -l)
+        # Nobody watching = a reconnect after a drop -> default join.
+        # Someone already attached -> default plain bash (disturbs nothing).
+        if (( clients > 0 )); then def=b; else def=j; fi
+        echo "  Claude session '$session' is already running ($clients window(s) attached)."
+        echo "    [j] join it (shared screen — /exit there closes it for every window)"
+        echo "    [n] new separate Claude (own tmux session)"
+        echo "    [b] plain bash, touch nothing"
+        read -r -n 1 -t 10 -p "  Choice [default $def in 10 s]: " choice; echo
+        choice=${choice:-$def}
+        case "$choice" in
+            j|J)
+                echo "  → joining tmux session '$session'  (Ctrl-b d to detach)"
+                tmux attach -t "$session"
+                return $? ;;
+            n|N)
+                local i=2
+                while tmux has-session -t "${session}${i}" 2>/dev/null; do ((i++)); done
+                session="${session}${i}" ;;   # falls through to new-session below
+            *)
+                echo "  → plain bash. Type 'claude' to choose again."
+                return 0 ;;
+        esac
     fi
 
     local inner="command claude"
