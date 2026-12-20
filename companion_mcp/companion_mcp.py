@@ -83,7 +83,8 @@ def t_read_doc(args):
         raise ValueError(f'not a file: {p}')
     if p.suffix.lower() not in TEXT_EXT:
         raise ValueError(f'not a text file type: {p.suffix}')
-    data = p.read_bytes()[:MAX_READ].decode('utf-8', 'replace')
+    with p.open('rb') as fh:                 # bounded read: never load a huge file whole
+        data = fh.read(MAX_READ).decode('utf-8', 'replace')
     data = SECRET_RE.sub('[REDACTED]', data)
     more = f'\n\n[truncated at {MAX_READ} bytes of {p.stat().st_size}]' if p.stat().st_size > MAX_READ else ''
     return f'# {p}\n\n{data}{more}'
@@ -100,6 +101,8 @@ def t_write_reply(args):
         raise ValueError(f'content over {MAX_READ} bytes')
     INBOX.mkdir(parents=True, exist_ok=True)
     f = INBOX / name
+    if f.is_symlink():                       # never write through a planted link
+        raise ValueError(f'refusing to write through a symlink: {f}')
     existed = f.exists()
     header = f'<!-- written by Claude Desktop via companion_mcp {time.strftime("%Y-%m-%d %H:%M:%S %z")} -->\n'
     f.write_text(header + text)
@@ -113,7 +116,9 @@ def t_thread(args):
     for box, who in ((INBOX, 'Desktop  -> companion'), (OUTBOX, 'companion -> Desktop ')):
         if box.is_dir():
             for f in box.glob('*.md'):
-                first = next((l.strip() for l in f.read_text(errors='replace').splitlines()
+                with f.open('rb') as fh:     # preview needs the first lines only
+                    head = fh.read(4096).decode('utf-8', 'replace')
+                first = next((l.strip() for l in head.splitlines()
                               if l.strip() and not l.startswith('<!--')), '')
                 items.append((f.stat().st_mtime, who, f'{box.name}/{f.name}', first[:100]))
     items.sort()
