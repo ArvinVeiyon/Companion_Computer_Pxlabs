@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: b3ab384f-c06c-418b-8ff7-a7ffd73ccca0
-  modified: 2026-11-29T14:00:00.000Z
+  modified: 2026-12-20T07:43:02.943Z
 ---
 
 # ROZ-NAV2 — the second Pi 5 (set up 2026-11-28)
@@ -82,6 +82,21 @@ Link-local 169.254.x on eth0 CHANGES with machine-id — don't use it. Direct ca
 - 🔑 sudo on the companion: NOPASSWD for `/usr/bin/systemctl`, `/usr/bin/cp`, `/usr/bin/tee`, journalctl, apt (not chmod).
 - **Spin guard** → see [[project_rover_autonav]] / `todos.md` item 3: `PreferForward` added (`cd3a046`) but it is NOT a pivot
   guard; the real guard is in `autonav_mode` (`5f167e4`). Keep/drop PreferForward = operator, pending.
+
+## 🟡 12-20 — D500 LIDAR: DRIVER READY, DEVICE NOT ENUMERATING (bad cable)
+- D500 fitted ABOVE the Gemini on ROZ-NAV2; powered + spinning, but **0 kernel USB events on replug ⇒ cable** (charge-only/dead).
+  Operator replacing it. Not on the companion either. Adapter VID:PID still unknown (expect CP2102 `10c4:ea60` / CH340).
+- **Depth vs lidar A/B (10 s, `/tmp/depthq.py` on ROZ-NAV2): NO INTERFERENCE.** on→off→on flicker 9.4→1.7→1.8 %
+  (first 9.4 = scene motion — `/scan` changed too); valid 87-88 %, jitter 0.6 mm @0.75 m, 25-27 Hz, left ~50 px stereo dead band normal.
+  ⛔ don't re-open "lidar blinds the depth cam" without a controlled (static-scene) A/B.
+- **Driver:** `src/ldlidar_stl_ros2` (upstream `bf668a8`, vendored, .git stripped) — **patched** `log_module.h:40`
+  `#include <pthread.h>` (upstream commented out; Jazzy won't build). Built on ROZ-NAV2 ✅. `product_name LDLiDAR_LD19`, 230400.
+- `launch/d500_lidar.launch.py` → **`/scan_lidar`** (⛔ NOT `/scan` = depth reflex input), frame `lidar_link`,
+  **`publish_tf:=false` until operator gives mount offset+facing** (args x/y/z/yaw). Dry run: dies cleanly "no /dev/ttyUSB0" = expected.
+- `systemd/rover-lidar.service` WRITTEN, ⛔ NOT installed/enabled (needs sudo + operator OK).
+- ⚠️ **UNCOMMITTED** in companion `~/ros2_ws` (driver + launch + unit; rsync'd to ROZ-NAV2). Commit+push after the lidar is proven.
+- ⏭ next: new cable → `lsusb`/`ttyUSB*` → hand-run launch, `/scan_lidar` ~10 Hz sane ranges → udev symlink if not ttyUSB0
+  → (OK) install+enable unit → get mount TF → commit+push.
 
 ### ⏭ RESUME HERE (next session)
 1. Re-verify: `rover-nav2` active on ROZ-NAV2, 1 `/odom` publisher; `nav2-peer-power` active on the companion.
