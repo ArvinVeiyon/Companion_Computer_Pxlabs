@@ -155,8 +155,8 @@ Values are the ones this vehicle actually runs; §1–§4 above are the measured
 ### 6.0 Before you start
 
 * ~~🔴 **CH10 IS THE COMPANION POWER CHANNEL. Put it DOWN (1011) before switching the TX on.**~~ Removed 2026-12-21.
-  2014 = reboot the companion, 1514 (middle) = shut it down. Get this wrong and you will spend an
-  hour debugging a "companion fault" that you caused with a switch.
+  ~~2014 = reboot the companion, 1514 (middle) = shut it down. Get this wrong and you will spend an
+  hour debugging a "companion fault" that you caused with a switch.~~ (history)
 * **Rover on stands, wheels off the ground.** Every step below can spin a motor.
 * Know where the kill switch is: `RC_MAP_KILL_SW` = **ch12**. ⚠️ Docs elsewhere say "ch8" and are
   wrong; the param is right.
