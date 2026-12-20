@@ -1,8 +1,12 @@
 [Unit]
 Description=PX4 custom mode AutoNav (px4_ros2 external mode)
 After=network.target microxrce-agent.service
-StartLimitIntervalSec=300
-StartLimitBurst=10
+# NEVER give up (2026-12-21). PX4 refuses to register an external mode while ARMED, so the node
+# exits with "Registration failed"; with a start limit (was 10 in 300 s) systemd stopped retrying
+# for good and AutoNav vanished from QGC until a manual reset-failed (12-20 16:39 -> 16:55).
+# Retrying while armed is harmless; it registers within ~RestartSec of disarming. FC reboots are
+# handled by px4_ros2 itself (exits after ~11 s without FMU contact, then restarts here).
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -12,7 +16,7 @@ Environment=HOME=/home/roz
 WorkingDirectory=/home/roz/ros2_ws
 ExecStart=/bin/bash -lc 'source /opt/ros/jazzy/setup.bash && source /home/roz/ros2_ws/install/setup.bash && exec ros2 run autonav_mode autonav_mode'
 Restart=always
-RestartSec=5
+RestartSec=10
 KillMode=control-group
 TimeoutStopSec=15
 
