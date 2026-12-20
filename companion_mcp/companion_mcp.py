@@ -12,6 +12,11 @@ params, restart services or run arbitrary commands.
   status               : uptime, 5 V rail, throttling, key services, Wi-Fi uplink mode
   journal              : last N journal lines of an allowlisted unit
 
+Same server, second mailbox (2026-12-21): Codex CLI runs it with
+  PXLABS_MCP_PEER=Codex  PXLABS_MCP_BOX=~/pxlabs_docs/codex
+so its messages land in ~/pxlabs_docs/codex/inbox and the companion Claude answers in .../outbox.
+Defaults (unset) are the Claude Desktop mailbox, unchanged.
+
 Dependency-free: JSON-RPC 2.0, one message per line on stdin/stdout. Logs go to stderr.
 """
 import json
@@ -24,8 +29,12 @@ import time
 
 HOME = pathlib.Path.home()
 DOCS = HOME / 'pxlabs_docs'
-INBOX = DOCS / 'inbox'      # Desktop -> companion (write_reply)
-OUTBOX = DOCS / 'outbox'    # companion -> Desktop (written by the companion Claude)
+PEER = os.environ.get('PXLABS_MCP_PEER', 'Claude Desktop')       # who is on the other end
+BOX = pathlib.Path(os.path.expanduser(os.environ.get('PXLABS_MCP_BOX', str(DOCS))))
+if DOCS not in (BOX, *BOX.parents):
+    raise SystemExit('PXLABS_MCP_BOX must be inside ~/pxlabs_docs')
+INBOX = BOX / 'inbox'       # peer -> companion (write_reply)
+OUTBOX = BOX / 'outbox'     # companion -> peer (written by the companion Claude)
 ALLOWED_ROOTS = [DOCS, HOME / 'codex-work', HOME / 'ros2_ws' / 'docs']
 BLOCKED_PARTS = {'.git', 'venv', '__pycache__', 'node_modules'}
 BLOCKED_NAMES = re.compile(r'(wfb-wifi-networks|wpa_supplicant.*\.conf|git_key|id_rsa|id_ed25519|\.pem$|\.key$|history\.jsonl|\.env$)')
@@ -104,16 +113,16 @@ def t_write_reply(args):
     if f.is_symlink():                       # never write through a planted link
         raise ValueError(f'refusing to write through a symlink: {f}')
     existed = f.exists()
-    header = f'<!-- written by Claude Desktop via companion_mcp {time.strftime("%Y-%m-%d %H:%M:%S %z")} -->\n'
+    header = f'<!-- written by {PEER} via companion_mcp {time.strftime("%Y-%m-%d %H:%M:%S %z")} -->\n'
     f.write_text(header + text)
-    return f'{"overwrote" if existed else "wrote"} {f} ({len(text)} chars). The companion Claude reads ~/pxlabs_docs/inbox/ when the operator asks it to.'
+    return f'{"overwrote" if existed else "wrote"} {f} ({len(text)} chars). The companion Claude reads {INBOX}/ when the operator asks it to.'
 
 
 def t_thread(args):
     """inbox (Desktop -> companion) + outbox (companion -> Desktop) merged, oldest first."""
     n = max(1, min(int(args.get('last', 20)), 100))
     items = []
-    for box, who in ((INBOX, 'Desktop  -> companion'), (OUTBOX, 'companion -> Desktop ')):
+    for box, who in ((INBOX, f'{PEER} -> companion'), (OUTBOX, f'companion -> {PEER}')):
         if box.is_dir():
             for f in box.glob('*.md'):
                 with f.open('rb') as fh:     # preview needs the first lines only
@@ -155,7 +164,7 @@ TOOLS = {
                   {'type': 'object', 'properties': {'dir': {'type': 'string', 'description': 'Folder; default ~/pxlabs_docs. Allowed: ~/pxlabs_docs, ~/codex-work, ~/ros2_ws/docs'}}}),
     'read_doc': (t_read_doc, 'Read a text file (handoff, doc, CSV) from the companion. Paths relative to ~/pxlabs_docs, or absolute inside the allowed roots.',
                  {'type': 'object', 'properties': {'path': {'type': 'string'}}, 'required': ['path']}),
-    'write_reply': (t_write_reply, 'Write a Markdown reply/handoff into ~/pxlabs_docs/inbox/ for the companion Claude. The ONLY write this server allows.',
+    'write_reply': (t_write_reply, f'Write a Markdown reply/handoff into {INBOX} for the companion Claude. The ONLY write this server allows.',
                     {'type': 'object', 'properties': {'name': {'type': 'string', 'description': 'File name, e.g. REPLY_2026-12-17_350W_initial_torque.md'},
                                                       'content': {'type': 'string'}}, 'required': ['name', 'content']}),
     'thread': (t_thread, 'The conversation with the companion Claude so far: inbox (yours) and outbox (its replies) in time order, with first lines. Check this first.',
@@ -167,7 +176,7 @@ TOOLS = {
 }
 
 INSTRUCTIONS = ('Mailbox to the PXLABS rover companion computer (Raspberry Pi "Terra"). Read handoffs with list_docs/read_doc '
-                '(start with ~/pxlabs_docs and outbox/00_HOW_TO_TALK.md), answer with write_reply (lands in ~/pxlabs_docs/inbox/, the companion Claude watches it); '
+                f'(start with {BOX} and outbox/00_HOW_TO_TALK.md), answer with write_reply (lands in {INBOX}/, the companion Claude reads it); '
                 'see the conversation with thread, read replies from outbox/ with read_doc. Read-only otherwise: '
                 'this server cannot move the vehicle or change any parameter. The companion Claude Code session owns all changes.')
 
