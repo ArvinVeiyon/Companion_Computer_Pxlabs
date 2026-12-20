@@ -14,9 +14,15 @@
 #
 # Part of PXLABS G-Control. Log: /var/log/wfb-cfg-apply.log
 set -u
+# Run over SSH-through-WFB, the restart below drops our own session; the SIGHUP must not
+# kill us between installing the cfg and arming the rollback (review finding 11, 2026-12-21).
+trap '' HUP
 
 NEW="${1:?usage: wfb-cfg-apply <new-cfg-path> [timeout-seconds]}"
 TIMEOUT="${2:-60}"
+# TIMEOUT is interpolated into the root watchdog below: digits only, 10..600 s.
+[[ "$TIMEOUT" =~ ^[0-9]+$ ]] && (( TIMEOUT >= 10 && TIMEOUT <= 600 )) \
+    || { echo "ERROR: timeout must be 10..600 seconds"; exit 1; }
 CFG=/etc/wifibroadcast.cfg
 BAK=/etc/wifibroadcast.cfg.bak
 CONFIRM=/run/wfb-cfg-confirm
@@ -25,6 +31,11 @@ LOG=/var/log/wfb-cfg-apply.log
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 
 [ -f "$NEW" ] || { echo "ERROR: $NEW not found"; exit 1; }
+
+# One apply at a time: concurrent runs share $BAK and $CONFIRM. The lock is held by the
+# watchdog until it confirms or rolls back, so a second apply is refused until then.
+exec 9>/run/wfb-cfg-apply.lock
+flock -n 9 || { echo "ERROR: another wfb-cfg-apply is still pending (confirm or rollback)"; exit 1; }
 
 # refuse an obviously-broken config: must contain the core sections
 for sect in common base video; do
@@ -47,9 +58,8 @@ cp "$NEW" "$CFG"    || { cp -a "$BAK" "$CFG"; echo "ERROR: install failed"; exit
 rm -f "$CONFIRM"
 log "APPLY start unit=$UNIT timeout=${TIMEOUT}s src=$NEW"
 
-systemctl restart "$UNIT"
-
-nohup bash -c "
+# Arm the rollback FIRST, in its own session (inherits the lock on fd 9), THEN restart.
+setsid nohup bash -c "
   for i in \$(seq 1 $TIMEOUT); do
     [ -f $CONFIRM ] && { echo \"\$(date '+%F %T') CONFIRMED — keeping new cfg\" >> $LOG; exit 0; }
     sleep 1
@@ -59,6 +69,8 @@ nohup bash -c "
   systemctl restart $UNIT
 " >/dev/null 2>&1 &
 disown
+
+systemctl restart "$UNIT"
 
 echo "APPLY_STARTED unit=$UNIT timeout=${TIMEOUT}s"
 exit 0
