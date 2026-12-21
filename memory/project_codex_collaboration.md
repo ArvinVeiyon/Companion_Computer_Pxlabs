@@ -75,7 +75,7 @@ NO `vehicle_global_position` at all.
 🔑 **12-22 lesson: the e2e "exclusion clip" was a STALE-MASK check, not Smac step size** — when a fix changes
 nothing and the failure sits at the identical spot, the input never changed.
 **QGC (Windows Codex):** AutoNav label patch done (Flight Modes page "AutoNav (External 1)"); G-Control now on
-QGC **5.1.5** `3a67d31`, compiling; not run-tested. Heading: Codex = keep HEADING_UNTRUSTED; GPS course
+QGC **5.1.5** `3a67d31` — ✅ **operator confirmed 12-22: QGC shows "AutoNav" in the running app.** Heading: Codex = keep HEADING_UNTRUSTED; GPS course
 fit = REPLAY EXPERIMENT first (strict criteria in `inbox/2026-12-22_qgc_heading_review.md`). Operator decides.
 **Operator still owes (no rush):** heading-source decision · disarmed 5-min reflex check (box ahead → BLOCK;
 push back → hold; cover lidar → BLOCK) · `rc_control_node` off? · narrow `/etc/sudoers.d/roz-codex`? →

@@ -10,7 +10,7 @@
 
 # ⏭⏭ 2026-12-23 RESUME — fix the 4 Codex review findings (offline) → `project_codex_collaboration` RESUME 12-23
 - ⬜ projection_node/alignment fixes (`inbox/2026-12-22_projection_review.md`) · ⬜ core.py sweep/validate_path + mask generation (`inbox/2026-12-22_preview_planner_v2_review.md`) · ⬜ then layer C rest (SSH wrapper, single-active lock, revocation stream, ROZ-NAV2 benchmark).
-- ✅ QGC AutoNav label: Windows Codex patched it (QGC 5.1.5 `3a67d31`, compiling, not run-tested). Original item below stays for history.
+- ✅✅ QGC AutoNav label: Windows Codex patched it (QGC 5.1.5 `3a67d31`) — **OPERATOR CONFIRMED 12-22: QGC now shows "AutoNav"** (running app). Original item below stays for history.
 
 # 🆕 2026-12-21 — ROUTE PREVIEW STARTED · QGC "External Mode" EXPLAINED · OS IMAGE PARKED
 - ✅ **DONE 12-21 — preview Nav2 config (contract step 1)** — `ros2_ws` `7492fad` (+ index `db8880b`): `nav2_preview.yaml` / `nav2_preview.launch.py` / `tools/preview_fixture_check.py`. Fixture **5/6**; C (goal in wall) fails BY DESIGN until the service pre-checks the goal (Smac 1.3.12 returns 207 TIMEOUT, not 206). Codex: "offline scaffold, not contract verification". → `~/pxlabs_docs/codex/PREVIEW_NAV2_HANDOFF_2026-12-21.md`
