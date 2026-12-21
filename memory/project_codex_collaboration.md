@@ -44,19 +44,42 @@ The fork HAS `StandardModes.cc` (Fly-view menu = live names); the Flight Modes S
 ⏭ unknown: which upstream QGC the fork is based on → Windows Codex / operator looks at the dropdown.
 (pymavlink here is too old for msg 435 — decode `UNKNOWN_435` raw.)
 
-## ⏭ RESUME 12-22 (pending)
-- **Operator, at the rover, DISARMED (~5 min):** box <0.35 m ahead → BLOCK; push back by hand → hold
-  until ~0.35 m; cover lidar → BLOCK (lidar stale/blind). Arm+disarm once → AutoNav back in QGC ≤10 s.
-- **Operator decisions:** disable `rc_control_node` entirely? (only CH9 camera switch left, and it's
-  BROKEN: `rc_mapping.yaml` points at `/dev/video0` = Orbbec; Codex recommends disabling) ·
-  narrow `/etc/sudoers.d/roz-codex` (passwordless systemctl/tee/cp/apt = root)? — see [[reference_this_machine]].
-- **Windows Codex: ✅ CONNECTED 12-21** (its first mailbox message landed 22:03:
-  `inbox/2026-12-22_preview_service_design.md` — asks me to own preview steps 2+3) — ✅ ANSWERED 12-21 `outbox/2026-12-22_reply_preview_service_design.md`: wire contract AGREED, 6 changes, 🔴 heading-source blocker; await its review.
-  Still open from it: QGC checkout state / ports / QGC base version (`2026-12-21_windows_qgc_state.md` never came).
-  ⏭ **Sent 12-21: `outbox/2026-12-21_qgc_autonav_mode_label.md`** — relabel "External Mode 1" → "AutoNav" on
-  QGC's Flight Modes page (that page shows PX4's static `COM_FLTMODE` enum; FC sends the name fine). Await its reply.
-- **Preview build: step 1 ✅ 12-21** (`ros2_ws` `7492fad`, fixture 5/6, Codex review `20261221_213559.md`) →
-  `~/pxlabs_docs/codex/PREVIEW_NAV2_HANDOFF_2026-12-21.md`. ⏭ step 2 GPS→ENU node, step 3 preview service.
-- **Doc housekeeping:** Codex audit asked 12-21 (read-only list) → I review → operator approves removals.
+## ⏭ RESUME 12-23 (operator: "continue tomorrow", 12-22 ~03:30)
+**FIRST: read `~/pxlabs_docs/codex/inbox/` — 4 Codex reviews landed 12-21 22:32 → 12-22 00:06 and I said
+"waiting for Codex" for hours without looking.** 🔑 **Before saying "waiting on Codex", `ls -lt` the inbox.**
+Preview status + every number → `~/pxlabs_docs/codex/PREVIEW_NAV2_HANDOFF_2026-12-21.md` §6-9 (latest = §9).
+
+**⏭ NEXT (operator agreed): fix the Codex review findings, ALL OFFLINE, each with its regression test:**
+- `inbox/2026-12-22_projection_review.md` (alignment.py / projection_node.py): 🔴 NaN `heading_var` passes
+  (NaN > x is False) · reject negative/non-finite uncertainties + invalid limits/odom/future stamps ·
+  🔴 `stable_samples` counts timer TICKS re-reading one sample → count distinct new samples · add a wrapped
+  YAW residual gate (stationary 90° error passes today) · attitude freshness (frozen stream hides quat reset) ·
+  detect a 2nd map→odom AFTER alignment · fatal error must invalidate the epoch first · status JSON must not
+  emit NaN (`allow_nan=False`) · re-entry/session/old-callback tests.
+- `inbox/2026-12-22_preview_planner_v2_review.md` (core.py): 🔴 `sweep` covers cell extent at samples but
+  NOT motion between samples → add a proven motion bound; pass `footprint` through all helpers ·
+  🔴 `validate_path` fooled by yaws 0°→80°→0° on a straight line → tangent/orientation consistency,
+  dedupe identical poses, check start vs the REAL rover pose, sideways margin · RADIUS_EPS 0.002 lets 0.299
+  through → tighten · arrival-tangent formula exact only for equal steps → circle fit; tests (±10° wrap,
+  unequal chords, straight→arc, single chord) · mask GENERATION bound to request+epoch; tests A→B→empty,
+  latched replay after restart. Accepted: 10° yaw tol (START_TO_PIN only), 0.10 m, smoother off, 100/−1.
+- Then layer C rest: SSH forced-command wrapper (+ dedicated key = operator), single-active lock →
+  SUPERSEDED, revocation stream, live ROZ-NAV2 benchmark of a real request.
+- Still unanswered by Codex: `outbox/2026-12-22_preview_service_AB.md` (5 service choices).
+
+**Done 12-21/22 (offline, all pushed to `ros2_ws` main):** planner v2 `c7265a9` (11/11) · projection node
+`5762c2f`+`f8e6c20` (12/12) · service A+B `7df797f` (76 tests) · ROS ports + `preview_request` + e2e 8/8 `ac5f9e4`.
+🔑 **MEASURED 12-21: PX4 DDS timestamps are ALREADY companion/ROS time** (rx−ts 8.9 ms); `timesync
+estimated_offset` = PX4 boot − companion, informational — adding it = 57 years off. Indoors PX4 publishes
+NO `vehicle_global_position` at all.
+🔑 **12-22 lesson: the e2e "exclusion clip" was a STALE-MASK check, not Smac step size** — when a fix changes
+nothing and the failure sits at the identical spot, the input never changed.
+**QGC (Windows Codex):** AutoNav label patch done (Flight Modes page "AutoNav (External 1)"); G-Control now on
+QGC **5.1.5** `3a67d31`, compiling; not run-tested. Heading: Codex = keep HEADING_UNTRUSTED; GPS course
+fit = REPLAY EXPERIMENT first (strict criteria in `inbox/2026-12-22_qgc_heading_review.md`). Operator decides.
+**Operator still owes (no rush):** heading-source decision · disarmed 5-min reflex check (box ahead → BLOCK;
+push back → hold; cover lidar → BLOCK) · `rc_control_node` off? · narrow `/etc/sudoers.d/roz-codex`? →
+[[reference_this_machine]] · outdoor open-field 2-min D500 bag (optional) · keep WFB-key notes in public backup?
 - 🔑 **Operator pattern 12-21: "give it to Codex, review, then I approve"** — Codex drafts/audits, I verify, operator decides.
 - ⛔ WFB keys: don't raise (operator) → [[project_codexwork_token_in_remote]].
+- ⏸ Own flashable OS image: parked (todos.md 12-21 section).
