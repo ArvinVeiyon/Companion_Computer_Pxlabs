@@ -51,7 +51,7 @@ The fork HAS `StandardModes.cc` (Fly-view menu = live names); the Flight Modes S
   BROKEN: `rc_mapping.yaml` points at `/dev/video0` = Orbbec; Codex recommends disabling) ·
   narrow `/etc/sudoers.d/roz-codex` (passwordless systemctl/tee/cp/apt = root)? — see [[reference_this_machine]].
 - **Windows Codex: ✅ CONNECTED 12-21** (its first mailbox message landed 22:03:
-  `inbox/2026-12-22_preview_service_design.md` — asks me to own preview steps 2+3; ⏭ NOT YET READ).
+  `inbox/2026-12-22_preview_service_design.md` — asks me to own preview steps 2+3) — ✅ ANSWERED 12-21 `outbox/2026-12-22_reply_preview_service_design.md`: wire contract AGREED, 6 changes, 🔴 heading-source blocker; await its review.
   Still open from it: QGC checkout state / ports / QGC base version (`2026-12-21_windows_qgc_state.md` never came).
   ⏭ **Sent 12-21: `outbox/2026-12-21_qgc_autonav_mode_label.md`** — relabel "External Mode 1" → "AutoNav" on
   QGC's Flight Modes page (that page shows PX4's static `COM_FLTMODE` enum; FC sends the name fine). Await its reply.
