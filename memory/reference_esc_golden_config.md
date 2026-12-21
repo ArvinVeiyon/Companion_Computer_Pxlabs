@@ -10,7 +10,7 @@ metadata:
 
 # ESC config — ours vs the wizard's, and how to check a board in one command
 
-Procedure: **`codex-work/bldc_can/ESC_SETUP_PLAN.md`** · values: **`bldc_can/ours.json`** ·
+Procedure (historical, archived 12-21): **`codex-work/archive/ESC_SETUP_PLAN_20261020.md`** · values: **`bldc_can/ours.json`** ·
 one command: **`python3 diag/check_ours.py /dev/ttyACM0 --expect FL`** (READ-ONLY, identifies the
 board by `controller_id`, archives both configs, prints functional vs cosmetic deviations, the
 current-loop bandwidth, the wizard output, and a COVERAGE line).

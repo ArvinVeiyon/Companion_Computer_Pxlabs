@@ -1,5 +1,7 @@
 # ESC setup plan — one wheel at a time
 
+> 🗄 **ARCHIVED 2026-12-21 (operator: historical).** Moved from `bldc_can/ESC_SETUP_PLAN.md`; relative paths below are relative to `bldc_can/`. Live values: `bldc_can/ours.json` + `check_ours.py`.
+
 Written 2026-10-20 after FL's 350 W motor swap. Companion to `configs_by_motor/README.md`.
 **The settings themselves live in `ours.json`. This file is the procedure.**
 

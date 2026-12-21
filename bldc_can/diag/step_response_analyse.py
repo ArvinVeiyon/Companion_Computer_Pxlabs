@@ -7,7 +7,7 @@ For every throttle STEP UP it reports, per wheel:
   peak amps  - if this pins at l_current_max (25 A) the wheel is TORQUE limited, not ramp limited
   settle     - held rpm vs what the stick asked for (thr * 9000/7)
 
-    python3 step_response_analyse.py ~/step_20260913.csv
+    python3 step_response_analyse.py ~/rover_data/2026-09-13/step_20260913.csv
 """
 import csv
 import sys

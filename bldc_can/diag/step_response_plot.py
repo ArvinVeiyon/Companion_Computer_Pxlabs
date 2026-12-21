@@ -6,7 +6,7 @@ Top panel  - what the stick ASKED for (thr * 9000/7 mechanical rpm) vs what each
 Bottom     - per-wheel current. On release, NEGATIVE current is the brake working; the value
              it pins at is the regen ceiling set by l_in_current_min.
 
-    python3 step_response_plot.py ~/step_20260913.csv [out.png]
+    python3 step_response_plot.py ~/rover_data/2026-09-13/step_20260913.csv [out.png]
 """
 import csv
 import sys

@@ -8,18 +8,26 @@
 
 ---
 
+# 🆕 2026-12-21 — ROUTE PREVIEW STARTED · QGC "External Mode" EXPLAINED · OS IMAGE PARKED
+- ✅ **DONE 12-21 — preview Nav2 config (contract step 1)** — `ros2_ws` `7492fad` (+ index `db8880b`): `nav2_preview.yaml` / `nav2_preview.launch.py` / `tools/preview_fixture_check.py`. Fixture **5/6**; C (goal in wall) fails BY DESIGN until the service pre-checks the goal (Smac 1.3.12 returns 207 TIMEOUT, not 206). Codex: "offline scaffold, not contract verification". → `~/pxlabs_docs/codex/PREVIEW_NAV2_HANDOFF_2026-12-21.md`
+- ⬜ **Preview step 2 — GPS→ENU projection node** (origin ID + alignment EPOCH, `map→odom`, INVALIDATE on estimator reset). Windows Codex asked me to own steps 2+3: `~/pxlabs_docs/codex/inbox/2026-12-22_preview_service_design.md` (⏭ NOT YET READ).
+- ⬜ **Preview step 3 — `PREVIEW_ONLY` JSON service**: occupied-goal pre-check (→ fixture C green) · per-error-code reasons · two-pass plan (strict READY / permissive PARTIAL / BLOCKED) · swept-footprint + polygon check · LIDAR_OBSERVED never VERIFIED until a terrain layer exists. Handoff §4.3.
+- ⬜ **QGC Flight Modes page shows "External Mode 1" not "AutoNav"** — ✅ diagnosed 12-21: FC sends `AutoNav` (AVAILABLE_MODES #19, `0x0B040000`), `COM_MODE0_HASH` = FNV-1a("AutoNav") ⇒ **AutoNav IS External Mode 1, stable**; the setup page shows PX4's static `COM_FLTMODE` enum labels. ⏭ Windows Codex: relabel patch in the QGC fork → `~/pxlabs_docs/codex/outbox/2026-12-21_qgc_autonav_mode_label.md`. ⚠️ Putting AutoNav on an RC slot = param write = operator yes (current rule: NO RC slot).
+- ✅ **DONE 12-21 — doc housekeeping** (Codex audit `pxlabs_docs/codex/20261221_221901.md` → my check → operator approved A-D + ESC plan): 12 todo statuses corrected in place · index rows (`codex-work/README.md`, `ros2_ws/docs/README.md`) · 9 superseded reports → `pxlabs_docs/archive/` + `codex/archive/` (with READMEs) + `codex/README.md` index · 21 loose 09-13 files → `~/rover_data/2026-09-13/` · `ESC_SETUP_PLAN.md` → `codex-work/archive/ESC_SETUP_PLAN_20261020.md` · `MEMORY.md` trimmed. Nothing deleted.
+- ⏸ **Own flashable OS image** (operator 12-21: "we do it later"; name TBD). Chosen route = a sanitised reproducible SD image of this companion (Ubuntu 24.04 arm64 + ROS 2 Jazzy + services). Facts found: `codex-work/install.sh`/`bootstrap.sh` are the Claude Code installer, NOT a rover installer · `system_files_sync` already mirrors 59 system files to `codex-work/System_files/` · MUST strip `~/git_key`, WFB keys, ssh host keys, `machine-id`, `~/.claude`. Plan → Codex review → build.
+
 # ⏭⏭ 2026-12-19 — NEXT = MANUAL RC FIELD TEST (operator). AutoNav field test NOT yet.
-- ⬜ Manual field test at ki 0.01: outdoor pivots (vs log 660) · crawl 0.1/0.2/0.35 m/s · 3 taped stops from 0.35. Start `ros2_ws/tools/field_record.sh start <label>` on ROZ-NAV2 first; pull ULogs after. → `350w_breakaway_torque`
-- ⬜ Before any AUTONAV field run: (1) disarmed restart of `rover-autonav-mode` (crashed 12-19 18:56, registration refused while armed) · (2) `mode.hpp` reflex geometry for the 12-19 front camera mount (`kFrontOverhang` 0.337 STALE, ~0.038) — operator go · (3) Nav2/`scan_3d` self-filters re-derive · (4) wall check at a TAPED distance · (5) standoff re-run · (6) outdoor safety basics (12-12 step 1). → `camera_front_mount`
+- 🟡 **PART DONE 12-20 — outdoor pivots RUN** (FC logs 676-698, same spot as 660): ki 0.01 did NOT fix them — FR+RL diagonal still stalls (18-25 A) → `350w_breakaway_torque` 12-20. ⬜ STILL OPEN: crawl 0.1/0.2/0.35 m/s · 3 taped stops · ki promote/rollback decision · a DUTY log (`field_duty.sh`). Original item: Manual field test at ki 0.01: outdoor pivots (vs log 660) · crawl 0.1/0.2/0.35 m/s · 3 taped stops from 0.35. Start `ros2_ws/tools/field_record.sh start <label>` on ROZ-NAV2 first; pull ULogs after. → `350w_breakaway_torque`
+- ⬜ Before any AUTONAV field run: (1) disarmed restart of `rover-autonav-mode` (crashed 12-19 18:56, registration refused while armed) · (2) ✅ DONE 12-20 — `mode.hpp` reflex geometry for the 12-19 front camera mount (`kFrontOverhang` 0.337 replaced by `kCameraX` 0.331 / `kCameraY` 0.0475, `mode.hpp:80-88`) · (3) Nav2/`scan_3d` self-filters re-derive · (4) wall check at a TAPED distance · (5) standoff re-run · (6) outdoor safety basics (12-12 step 1). → `camera_front_mount`
 - ✅ 12-19: camera TF live for the front mount (`a6fe477`), docs updated (`11d951f`), field recorder added (`becfdf6`). Auto-tuner: [[vesc_autotune]] (mine; D then E; manual run first).
 
-# 🗄 2026-12-18 — OUTDOOR PIVOT TEST of `s_pid_ki` 0.01 (operator plan, 12-17) — ❌ NOT RUN on 12-18 (no FC log); carried into the 12-19 item above
+# 🗄 2026-12-18 — OUTDOOR PIVOT TEST of `s_pid_ki` 0.01 (operator plan, 12-17) — ❌ NOT RUN on 12-18 (no FC log); carried into the 12-19 item above · ✅ **pivots RUN 12-20** (logs 676-698) — see the 12-19 item
 - ⬜ Same ground as 2026-12-13, same load. Kill-switch check at standstill → slow fwd/back → 3 stops from walking pace → 360s gentle, then harder. Centre the stick within 1-2 s of a stall (no motor thermistors).
-- ⬜ Compare with FC log 660 (26 stalls, FR+RL). **Pass** ⇒ `ours.json` `s_pid_ki` 0.01 + promote set `20261217_2305`. **Fail** ⇒ 0.004 back, record the reason. → `350w_breakaway_torque`
-- ⬜ **Lidar D500 (STL-19P) ARRIVED 12-17, NOT fitted:** waits for a micro-USB DATA cable. USB on ROZ-NAV2. Proposed mount: directly above the Gemini (`base_link` x 0, y 0), scan ≈ 37 cm, front mark forward; tape the real heights first. Do not move the Gemini.
+- 🟡 12-20: compared with log 660 → **ki 0.01 did NOT fix the outdoor pivots** (stalls persist; cause OPEN, duty log needed). ⬜ The Pass/Fail decision below is still the operator's. Original: Compare with FC log 660 (26 stalls, FR+RL). **Pass** ⇒ `ours.json` `s_pid_ki` 0.01 + promote set `20261217_2305`. **Fail** ⇒ 0.004 back, record the reason. → `350w_breakaway_torque`
+- ✅ **DONE 12-20 — D500 FITTED (top cover), WORKING, IN NAV2** (`ros2_ws` `64cb54c`; TF x 0.331 y 0.0475 z 0.37 yaw −90°; reflex uses it since 12-21) → `roz_nav2_second_pi` 12-20. Original: **Lidar D500 (STL-19P) ARRIVED 12-17, NOT fitted:** waits for a micro-USB DATA cable. USB on ROZ-NAV2. Proposed mount: directly above the Gemini (`base_link` x 0, y 0), scan ≈ 37 cm, front mark forward; tape the real heights first. Do not move the Gemini.
 - ⬜ Weigh the rover per wheel (never weighed).
-- ⬜ **CAMERA FRONT MOUNT (12-18/19, operator decision) → `project_camera_front_mount`.** CAMMOUNT v1.1 designed by Desktop (lens x 0.330, z 0.332, LEVEL). ⏭ operator: print + fit, tape lens x/z/tilt, decide USB cable (90° plug recommended) + GPS position → me: camera TF in all files, wall check, standoff re-run before armed. 🔴 deck 0.267 (tape) vs 0.235 in config — resolve from the tape.
-- ⬜ 12-18 pre-check, still open: at 21:46 the ESCs looked UNPOWERED (`/odom` 0 Hz, `read_values.py` found no VESC) and GPS had no fix (indoors). The 12-18 outdoor `s_pid_ki` pivot test above: NOT run in the 12-18 session that I saw (status unknown — ask).
+- 🟡 **PART DONE 12-19 — mount fitted, camera TF LIVE (`a6fe477`, x/z = CAD not tape, pitch from IMU).** ⬜ STILL OPEN: tape lens x/z · 🔴 deck 0.267 vs 0.235 · wall check + standoff re-run before armed. Original: **CAMERA FRONT MOUNT (12-18/19, operator decision) → `project_camera_front_mount`.** CAMMOUNT v1.1 designed by Desktop (lens x 0.330, z 0.332, LEVEL). ⏭ operator: print + fit, tape lens x/z/tilt, decide USB cable (90° plug recommended) + GPS position → me: camera TF in all files, wall check, standoff re-run before armed. 🔴 deck 0.267 (tape) vs 0.235 in config — resolve from the tape.
+- 🗄 12-18 pre-check — superseded: the outdoor ki test RAN 12-20 (logs 676-698). Original: 12-18 pre-check, still open: at 21:46 the ESCs looked UNPOWERED (`/odom` 0 Hz, `read_values.py` found no VESC) and GPS had no fix (indoors). The 12-18 outdoor `s_pid_ki` pivot test above: NOT run in the 12-18 session that I saw (status unknown — ask).
 
 ---
 
@@ -38,7 +46,7 @@
 | 5 | **T4 (re-defined: blocked ⇒ STOP + report) + T5** ⇒ M2 | Point-and-go done | step 4 |
 | 6 | **N8 corridor-validity gate** (desk) · **N6** kill -9 test | Reflex fail-open; companion crash never tested | — |
 | 7 | **Position outdoors: GPS as aid** — ✅ **GPS FITTED (operator 12-12) and SEEN by the FC: `vehicle_gps_position` 4.6 Hz, DroneCAN device_id 8748291 (0x857D03 = UAVCAN bus, node 125); `EKF2_GPS_CTRL`=7. 12-12 in the corridor: fix 0, 0 sats (indoors) ⇒ ⏭ first outdoor check = fix type, sats, eph, EKF using GPS.** With GPS, PX4 has position ⇒ the `eph` > 5 m ARMED REFUSAL and the 45-60 min bridge budget likely go away | Without position PX4 refuses armed AutoNav after ~45-60 min | O2, step 8 partly |
-| 8 | **360° lidar (D500)** ✅ *arrived 12-17, not fitted* — Nav2 source → reflex → localization | Needed before rotate-in-place / reverse into unseen ground | O1, step 6 |
+| 8 | **360° lidar (D500)** ✅ *fitted + in Nav2 12-20 (`64cb54c`), in the reflex 12-21; localization NOT yet* — Nav2 source → reflex → localization | Needed before rotate-in-place / reverse into unseen ground | O1, step 6 |
 | 9 | **N1 health · N3 waypoints · N4 return-to-base (ours, via Nav2 — PX4 RTL has no avoidance) · N2 blocked/lost · registration watchdog** ⇒ M3 | Unattended | steps 9, G5, G6 |
 | 10 | **QGC map + click-to-go** | UI | step 10 |
 | — | DESK, parallel, LOWER than before: saved-map relocalization 0/20 | Outdoor localization leans on GPS first; still needed for a pre-built-map mission | step 5, G1 |
@@ -63,7 +71,7 @@
 | 3 | Spin guard before T4 | 🔧 **11-29: guard BUILT in `autonav_mode` (`5f167e4`), live; disarmed funnel test PENDING (operator go)** · `PreferForward` added `cd3a046` but is NOT a pivot guard — keep/drop = operator | START HERE 10-30 step 2 |
 | 4 | Session B standoff ladder → T4 → T5 ⇒ **M2 DONE** | ⬜ ✅ 5 V hold LIFTED by operator 11-29 (fact 2) | START HERE 10-30 steps 3-4 · N6 N8 N9 |
 | 5 | DESK, IN PARALLEL: relocalization 0/20 diagnosis | ⬜ | G1 · `indoor_mapping_slam` §17 |
-| 6 | Fit lidar: Nav2 obstacle source → reflex → localization, ONE change at a time | ⬜ **11-29: operator will BUY the LDROBOT D500 (STL-19P)** — indoor now, outdoor planned. USB on ROZ-NAV2; need mount offset + facing | O1 (rewritten) |
+| 6 | Fit lidar: Nav2 obstacle source → reflex → localization, ONE change at a time | 🟡 **D500 BOUGHT, FITTED, Nav2 source 12-20 (`64cb54c`), reflex 12-21; localization ⬜** (was: 11-29 operator will BUY the LDROBOT D500 (STL-19P)) — USB on ROZ-NAV2; TF x 0.331 y 0.0475 yaw −90° | O1 (rewritten) |
 | 7 | `/scan_3d` into the planner (G4) → height map + traversability cost; test course ramp / kerb / hole | ⬜ | G4 · #27 · N7 first |
 | 8 | Visual odometry for no-GPS outdoor; GPS as aid | ⬜ | `deployment_architecture` · MEMORY §CURRENT STATE |
 | 9 | M3 mapped patrol + health monitor + return to base | ⬜ | G5 (N1) · G6 (N2-N5) |
@@ -79,7 +87,7 @@
 **Housekeeping the direction asked for:**
 - ✅ DONE 11-11 — saved as `ros2_ws/docs/autonav_goal.md`, linked from `docs/README.md` (top), pushed `9a33d8c` → `main`.
 - ✅ DONE 11-11 — linked from `MEMORY.md` (§THE TWO MANUALS); this section added and the stale lines below corrected.
-- ⬜ memory mirror push (`codex-work/memory`) — operator runs it; my push of that file is blocked (password line in `MEMORY.md`).
+- ✅ DONE — memory mirror push is no longer blocked: the password line left `MEMORY.md` 11-11; mirror pushed by me since (e.g. `cc258d7`). Procedure: `cp -p` live → `codex-work/memory/` + push master.
 
 ---
 
@@ -645,7 +653,7 @@ Goal: rover drives itself to a **GPS waypoint** in open outdoor space, **360° o
 operator. Indoor GPS-denied (L0-L4 done, L5/L6 next) is the stepping-stone + GPS-loss fallback. These
 outdoor tasks come AFTER the indoor brain is proven (L5+L6). Both O1 and O2 need hardware the user is fitting.
 
-### O1. Fit a 2D 360° LiDAR — ⛔ **THE STL-19 IS GONE (11-10: given to another person's Ackermann rover).** To buy: RPLIDAR C1 or D500 / STL-19P. Order: Nav2 obstacle source → reflex → localization. *(STL-19 notes below = reference for an LDRobot-family unit only)*
+### O1. Fit a 2D 360° LiDAR — ⛔ **THE STL-19 IS GONE (11-10: given to another person's Ackermann rover).** ✅ **D500 BOUGHT + FITTED 12-20, Nav2 source `64cb54c`, reflex 12-21; ⬜ localization.** (was: To buy: RPLIDAR C1 or D500 / STL-19P.) Order: Nav2 obstacle source → reflex → localization. *(STL-19 notes below = reference for an LDRobot-family unit only)*
 LDRobot STL-19: 360° 2D, **0.02-25 m, ~10 Hz** LaserScan; UART **ttyAMA3 @ 230400, RX-only** (lidar TX →
 RPi RX, no commands); `dtoverlay=uart3-pi5`, TF `base_link→base_laser` 0.18 m (re-measure mount).
 - Hardware went to another team 2026-04-17 → **need the physical unit back first**.
@@ -667,7 +675,7 @@ RPi RX, no commands); `dtoverlay=uart3-pi5`, TF `base_link→base_laser` 0.18 m 
 slam_toolbox on the lidar `/scan` (2D-lidar SLAM is far better than depth-derived scan) + fold the 336L
 forward depth in as a costmap layer for low/overhang obstacles the flat 2D plane misses.
 
-### O4. Outdoor Nav2 with GPS waypoints (builds on L5) — ⏸ **PARKED 12-12 until M3**
+### O4. Outdoor Nav2 with GPS waypoints (builds on L5) — ⏸ **PARKED 12-12 until M3** · 🔄 **12-21: its first slice is LIVE work — the motion-free GPS/QGC/Nav2 route PREVIEW** (top of this file; contract `REVIEW_CLOSEOUT` §4). Execution stays parked.
 `navsat_transform` / GPS-waypoint-follower launch config (distinct from the indoor SLAM launch); global
 plan to a GPS coordinate, local costmap from lidar+depth, controller → `/cmd_vel` → autonav_mode.
 

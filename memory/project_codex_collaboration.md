@@ -27,8 +27,8 @@ Windows Codex hookup: `codex mcp add pxlabs -- ssh roz@<companion> env PXLABS_MC
 PXLABS_MCP_BOX=/home/roz/pxlabs_docs/codex python3 /home/roz/codex-work/companion_mcp/companion_mcp.py`
 (command given to operator 12-21; not confirmed done). "check Codex" = read the inbox.
 
-**Reports (all `~/pxlabs_docs/`):** `ROVER_REVIEW_2026-12-21.md` (baseline review) ·
-`CLAUDE_VERIFY_2026-12-21.md` · `codex/REVIEW_CLOSEOUT_2026-12-21.md` (review CLOSED, residuals accepted) ·
+**Reports (all `~/pxlabs_docs/`; index `codex/README.md`):** `archive/ROVER_REVIEW_2026-12-21.md` (baseline review) ·
+`archive/CLAUDE_VERIFY_2026-12-21.md` (both archived 12-21) · `codex/REVIEW_CLOSEOUT_2026-12-21.md` (review CLOSED, residuals accepted) ·
 `codex/2026-12-21_qgc_integration_map.md` (job 1). QGC clone REMOVED on operator request — QGC = Windows Codex.
 
 **Job 1 result (QGC map):** preview transport = companion JSON API over the EXISTING G-Control SSH path
@@ -38,7 +38,9 @@ accepts unknown host keys; command bus serialises (long planning would block). R
 its OWN Nav2 config (current one: `odom` frame, unknown = free).
 
 **AutoNav in QGC:** PX4 advertises AVAILABLE_MODES entry 19 **"AutoNav"**, custom_mode `0x0B040000`
-(main 4 / sub 11), props 0 (user-selectable). Newer QGC (4.4/5.x) shows it by name; older may not.
+(main 4 / sub 11), props 0 (user-selectable) — re-verified 12-21 over tcp:5760. ✅ **AutoNav = "External Mode 1"
+PERMANENTLY** (`COM_MODE0_HASH` = −1639016601 = FNV-1a("AutoNav"); params are `COM_MODE0..7_HASH`, 0-based).
+The fork HAS `StandardModes.cc` (Fly-view menu = live names); the Flight Modes SETUP page = static PX4 enum.
 ⏭ unknown: which upstream QGC the fork is based on → Windows Codex / operator looks at the dropdown.
 (pymavlink here is too old for msg 435 — decode `UNKNOWN_435` raw.)
 
@@ -48,8 +50,13 @@ its OWN Nav2 config (current one: `odom` frame, unknown = free).
 - **Operator decisions:** disable `rc_control_node` entirely? (only CH9 camera switch left, and it's
   BROKEN: `rc_mapping.yaml` points at `/dev/video0` = Orbbec; Codex recommends disabling) ·
   narrow `/etc/sudoers.d/roz-codex` (passwordless systemctl/tee/cp/apt = root)? — see [[reference_this_machine]].
-- **Windows Codex:** first message drafted (QGC checkout state, real link/ports, buildable?) → report
-  `2026-12-21_windows_qgc_state.md`; also the QGC base version (AutoNav-by-name).
-- **Next build (motion-free GPS/QGC/Nav2 preview):** Codex contract in REVIEW_CLOSEOUT §4; first my side =
-  preview Nav2 config (unknown stays unknown, `map` frame) + GPS→ENU projection. No execution tests.
+- **Windows Codex: ✅ CONNECTED 12-21** (its first mailbox message landed 22:03:
+  `inbox/2026-12-22_preview_service_design.md` — asks me to own preview steps 2+3; ⏭ NOT YET READ).
+  Still open from it: QGC checkout state / ports / QGC base version (`2026-12-21_windows_qgc_state.md` never came).
+  ⏭ **Sent 12-21: `outbox/2026-12-21_qgc_autonav_mode_label.md`** — relabel "External Mode 1" → "AutoNav" on
+  QGC's Flight Modes page (that page shows PX4's static `COM_FLTMODE` enum; FC sends the name fine). Await its reply.
+- **Preview build: step 1 ✅ 12-21** (`ros2_ws` `7492fad`, fixture 5/6, Codex review `20261221_213559.md`) →
+  `~/pxlabs_docs/codex/PREVIEW_NAV2_HANDOFF_2026-12-21.md`. ⏭ step 2 GPS→ENU node, step 3 preview service.
+- **Doc housekeeping:** Codex audit asked 12-21 (read-only list) → I review → operator approves removals.
+- 🔑 **Operator pattern 12-21: "give it to Codex, review, then I approve"** — Codex drafts/audits, I verify, operator decides.
 - ⛔ WFB keys: don't raise (operator) → [[project_codexwork_token_in_remote]].

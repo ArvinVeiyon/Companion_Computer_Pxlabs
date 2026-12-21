@@ -19,6 +19,8 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 | [`TOOLS.md`](TOOLS.md) | **Every script and installed tool**, with its safety class (read-only · host · FC · ESC · MOTION), host and usage. AutoNav tools: `ros2_ws/TOOLS.md` | Before running any script |
 | [`COMPANION_NOTES.md`](COMPANION_NOTES.md) | Working notes PXL-TERRA-COMP-001 — seed for the next manual revision; internet-mode detail and open items | Companion config changed — append here |
 | [`rc_configuration.md`](rc_configuration.md) | RC input and UAVCAN ESC output, as measured. §6 is the RC procedure | Channel mapping, kill switch (ch12) |
+| [`companion_mcp/README.md`](companion_mcp/README.md) | The MCP **mailbox** (Claude Desktop / Windows Codex ⇄ companion Claude): `thread`, `read_doc`, `write_reply` · box `~/pxlabs_docs/codex` for Codex | Connecting a peer, or "check Codex" |
+| [`scripts/fc_ulog/README.md`](scripts/fc_ulog/README.md) | Fetch and analyse PX4 ULogs over the FC's USB (on the Nav2 Pi) — pivot compare, temperatures | Pulling or reading FC logs after a field test |
 
 ### Rover motion — ESCs, DroneCAN, config
 
@@ -28,6 +30,7 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 | [`bldc_can/RESUME.md`](bldc_can/RESUME.md) | ESC work state; firmware hashes per wheel | Picking ESC work back up |
 | [`bldc_can/MOTOR_MAP.md`](bldc_can/MOTOR_MAP.md) | Motor ↔ CAN address (FR 10 · FL 11 · RR 12 · RL 13) | Any per-wheel work. ⛔ Never index ESCs by position |
 | [`bldc_can/configs_by_motor/README.md`](bldc_can/configs_by_motor/README.md) | Per-motor config sets (live set = 350 W, `20261111_0047`) | Before restoring or comparing a wheel config |
+| [`bldc_can/configs_by_motor/350W_14pole_geared/README.md`](bldc_can/configs_by_motor/350W_14pole_geared/README.md) | The 350 W set — 🔧 **LIVE = `20261217_2305`, `s_pid_ki` 0.01 TRIAL, not yet the restore point** | Before promoting or rolling back the ki trial |
 | [`bldc_can/configs_live/README.md`](bldc_can/configs_live/README.md) | What the captured-off-hardware configs are and are not | Before trusting any config XML |
 | [`companion_can_driver_status.md`](companion_can_driver_status.md) | The dropped MCP2515 CAN-HAT work and the **unfinished** revert | ⛔ Only to finish the revert |
 
@@ -38,6 +41,7 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 | [`bldc_can/evidence/brake_floor_test_20260909.md`](bldc_can/evidence/brake_floor_test_20260909.md) | RC brake, loaded, on the floor (brake firmware since removed, 10-24) |
 | [`bldc_can/evidence/brake_bench_test_20260909.md`](bldc_can/evidence/brake_bench_test_20260909.md) | RC brake, run 1 (also loaded, despite the name) |
 | [`bldc_can/evidence/t2_autonav_floor_20260916.md`](bldc_can/evidence/t2_autonav_floor_20260916.md) | **T2 PASSED n=3, G3 closed.** Speed-dependent odom scale curve |
+| [`bldc_can/evidence/20261105_pivot/README.md`](bldc_can/evidence/20261105_pivot/README.md) | 2026-11-05 360 pivot drift logs (RC, floor, both directions) |
 | `bldc_can/evidence/*.csv` | Full-rate ESC logs (09-14 hall-fix set, 09-15/16 T2 set, 11-09 hold/stick set) |
 | `px4_param_backups/` | Full PX4 parameter dumps, QGC-loadable `.params` |
 
@@ -63,6 +67,7 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 | [`archive/px4_vesc_dronecan_implementation.md`](archive/px4_vesc_dronecan_implementation.md) | 09-04 DroneCAN brake spec — the RC brake was removed 10-24 |
 | [`archive/pxlabs_release_note_v1.17.0-r2.1.md`](archive/pxlabs_release_note_v1.17.0-r2.1.md) | Draft r2.1 note (with `<FILL>` fields); the FC runs `a52c38b07d` |
 | [`archive/ldlidar_stl19_install_guide.md`](archive/ldlidar_stl19_install_guide.md) + `.patch` | STL-19 is gone; useful reference for the LDRobot D500 to come |
+| [`archive/ESC_SETUP_PLAN_20261020.md`](archive/ESC_SETUP_PLAN_20261020.md) | 10-20 one-wheel-at-a-time setup plan after FL's 350 W swap (archived 12-21, operator: historical). Live values: `bldc_can/ours.json` + `check_ours.py` |
 | [`archive/COORDINATION.md`](archive/COORDINATION.md) | Companion ↔ QGC-PC handoff log, last entry 2026-08-29; replaced by `~/pxlabs_docs/HANDOFF_*.md` files |
 | [`archive/auto_sync_log.md`](archive/auto_sync_log.md) | Auto-sync change log (the sync script appends here now) |
 

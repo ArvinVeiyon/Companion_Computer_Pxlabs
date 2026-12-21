@@ -11,9 +11,9 @@ every esc_status message (no fixed tick) so the rise is resolved properly:
 Structure reused from brake_test_record.py, including its warm-up rule: a quiet topic is NOT
 evidence, so this refuses to score until it has seen a non-zero baseline on esc_status.
 
-    python3 step_response_record.py --seconds 120 --out ~/step_20260913.csv
+    python3 step_response_record.py --seconds 120 --out ~/rover_data/2026-09-13/step_20260913.csv
 
-Then: python3 step_response_analyse.py ~/step_20260913.csv
+Then: python3 step_response_analyse.py ~/rover_data/2026-09-13/step_20260913.csv
 
 ESC address -> wheel: 10 = FR | 11 = FL | 12 = RR | 13 = RL
 rpm here is MECHANICAL (esc_rpm); ERPM = rpm * 7. Speed m/s = rpm * 0.003900.

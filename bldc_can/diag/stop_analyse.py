@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure how long, and how far, the rover takes to stop after the stick is released.
 
-    python3 stop_analyse.py ~/floor_360_20260913.csv [out.png]
+    python3 stop_analyse.py ~/rover_data/2026-09-13/floor_360_20260913.csv [out.png]
 
 A STOP EVENT is: a stick (throttle OR yaw) held away from centre with the wheels actually
 turning, then returned to centre, followed by the wheels coming to rest. For each one:

@@ -63,3 +63,12 @@ in cleartext.** Never paste a token into a prompt — reference a file path inst
 
 **2026-12-12:** a 3rd token — a CLASSIC `ghp_…` — was pasted into the chat to create the v1.3.0 GitHub Releases (fine-grained one lacked Contents write). It is now in the session transcript ⇒ 🔴 **OPERATOR MUST REVOKE IT TOO.** Token file `~/.gh_release_token` shredded after use. Lesson: a release needs Contents: Read and write; editing a fine-grained token's perms in the web UI did not take.
 **2026-12-12 (later):** ✅ the pasted classic token is REVOKED — verified `GET /user` → 401. The 08-20 pair still counts as unrevoked until verified.
+
+## 🔴🔴 12-21: LIVE WFB KEYS ARE IN PUBLIC REPOS (found via the Codex review)
+`Companion_Computer_Pxlabs` and `Relay_Station_Pxlabs` are **PUBLIC** (anon GitHub API = 200). Both track
+`System_files/etc/drone.key` + `gs.key`; the companion's LIVE `/etc/drone.key` + `/etc/gs.key` match the
+codex-work copies by sha256 (tracked since `cef1fba`, 2026-02-22) ⇒ anyone can decrypt the WFB link and forge
+packets on it. Relay mirror `drone.key` differs, `gs.key` same. Also: private repo `ubuntu-server` tracks an SSH
+private key (`Drone_Ubuntu_Server/SSH-Auth-Key/id_ed25519`, SHA256:WzZDmQ…) that is in `authorized_keys` on BOTH
+Pis. ⛔ NOT acted on — OPERATOR CALL: rotate WFB keys on drone+relay+GCS together (link loss risk), drop the
+SSH key from authorized_keys, make repos private / purge history. ⏸ 12-21 OPERATOR: "forget about the WFB key — I will tell you if it is required." ⛔ DO NOT RAISE IT AGAIN unless the operator brings it up.
