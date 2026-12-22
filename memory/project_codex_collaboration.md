@@ -49,20 +49,15 @@ The fork HAS `StandardModes.cc` (Fly-view menu = live names); the Flight Modes S
 "waiting for Codex" for hours without looking.** 🔑 **Before saying "waiting on Codex", `ls -lt` the inbox.**
 Preview status + every number → `~/pxlabs_docs/codex/PREVIEW_NAV2_HANDOFF_2026-12-21.md` §6-9 (latest = §9).
 
-**⏭ NEXT (operator agreed): fix the Codex review findings, ALL OFFLINE, each with its regression test:**
-- `inbox/2026-12-22_projection_review.md` (alignment.py / projection_node.py): 🔴 NaN `heading_var` passes
-  (NaN > x is False) · reject negative/non-finite uncertainties + invalid limits/odom/future stamps ·
-  🔴 `stable_samples` counts timer TICKS re-reading one sample → count distinct new samples · add a wrapped
-  YAW residual gate (stationary 90° error passes today) · attitude freshness (frozen stream hides quat reset) ·
-  detect a 2nd map→odom AFTER alignment · fatal error must invalidate the epoch first · status JSON must not
-  emit NaN (`allow_nan=False`) · re-entry/session/old-callback tests.
-- `inbox/2026-12-22_preview_planner_v2_review.md` (core.py): 🔴 `sweep` covers cell extent at samples but
-  NOT motion between samples → add a proven motion bound; pass `footprint` through all helpers ·
-  🔴 `validate_path` fooled by yaws 0°→80°→0° on a straight line → tangent/orientation consistency,
-  dedupe identical poses, check start vs the REAL rover pose, sideways margin · RADIUS_EPS 0.002 lets 0.299
-  through → tighten · arrival-tangent formula exact only for equal steps → circle fit; tests (±10° wrap,
-  unequal chords, straight→arc, single chord) · mask GENERATION bound to request+epoch; tests A→B→empty,
-  latched replay after restart. Accepted: 10° yaw tol (START_TO_PIN only), 0.10 m, smoother off, 100/−1.
+**✅ 12-22 DONE (offline, pushed `ros2_ws` main): BOTH Codex reviews fixed.** Projection `02354ee`
+(all 5 items) · planner items 1/3/4 `5521776` · item 2 mask generation marker `94e3591`.
+Tests 139 unit · projection fixture 16/16 · Smac fixture 11/11 ×2 · e2e 9/9.
+🔑 **Planner lesson: Smac (smoother off) = one pose per PRIMITIVE with EXACT yaw** → check each
+segment as a primitive (chord vs mean end-yaw ≤ 10°); ⛔ circle fit through positions is WRONG
+(30° S-wiggles look straight). Real Smac emits occasional 30° CRAB segments — now rejected.
+⏭ **Codex owes review:** `outbox/2026-12-22_planner_review_fixes.md` (3 ❓: PRIMITIVE_TOL 10°,
+2-primitive wiggle radius, marker soundness argument). Replay values still needed for
+`max_yaw_resid_rad` + `max_skew_s`. Path dumps: `$TMPDIR/preview_fixture_paths.ndjson`.
 - Then layer C rest: SSH forced-command wrapper (+ dedicated key = operator), single-active lock →
   SUPERSEDED, revocation stream, live ROZ-NAV2 benchmark of a real request.
 - Still unanswered by Codex: `outbox/2026-12-22_preview_service_AB.md` (5 service choices).
