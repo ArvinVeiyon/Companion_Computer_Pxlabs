@@ -55,9 +55,15 @@ Tests 139 unit · projection fixture 16/16 · Smac fixture 11/11 ×2 · e2e 9/9.
 🔑 **Planner lesson: Smac (smoother off) = one pose per PRIMITIVE with EXACT yaw** → check each
 segment as a primitive (chord vs mean end-yaw ≤ 10°); ⛔ circle fit through positions is WRONG
 (30° S-wiggles look straight). Real Smac emits occasional 30° CRAB segments — now rejected.
-⏭ **Codex owes review:** `outbox/2026-12-22_planner_review_fixes.md` (3 ❓: PRIMITIVE_TOL 10°,
-2-primitive wiggle radius, marker soundness argument). Replay values still needed for
-`max_yaw_resid_rad` + `max_skew_s`. Path dumps: `$TMPDIR/preview_fixture_paths.ndjson`.
+**✅ 12-23:** Codex reply handled `47ec2da` (Smac 1.3.12 yaws: lattice EXACT, analytic FLOORED to
+5° bins → per-segment bin-aware radius check; exact sagitta; +3.4 cm yaw margin — **operator chose KEEP**,
+so tight routes near walls/exclusions can come back BLOCKED: fixture A, e2e E3/E4 accept it).
+**Certified costmap `8e32a72`** (operator go): new pkgs `rover_preview_msgs` + `rover_preview_layers`
+(C++ GenerationMaskLayer replaces StaticLayer; CertifyLayer LAST publishes grid + mask generation per
+update on `/preview/certified_costmap`); marker holes REMOVED. ⛔ **NOT deployed to ROZ-NAV2** — needs go.
+⏭ **Codex owes review:** `outbox/2026-12-23_certified_costmap.md` (mask PAD vs sweep margin; thread
+safety) + `outbox/2026-12-23_reply_planner_fixes_reply.md` (Smac 30° crab cause?). Replay thresholds
+`max_yaw_resid_rad`/`max_skew_s` need an OUTDOOR synchronized recording (operator).
 - Then layer C rest: SSH forced-command wrapper (+ dedicated key = operator), single-active lock →
   SUPERSEDED, revocation stream, live ROZ-NAV2 benchmark of a real request.
 - Still unanswered by Codex: `outbox/2026-12-22_preview_service_AB.md` (5 service choices).
