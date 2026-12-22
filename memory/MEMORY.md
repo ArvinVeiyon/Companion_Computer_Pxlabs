@@ -29,7 +29,7 @@
 ## [CURRENT STATE]
 🔑 **NO VIO IS *RUNNING*** — position = wheel ERPM + camera gyro dead reckoning; RTAB-Map CONSUMES our TF odom. 🔴 **NOT a capability gap — blocker = CPU + plate-in-frame.** ⛔ Don't say "we can't do VIO" — say what it costs. → §6
 🔑 **PX4 NEVER KNOWS WHERE IT IS — BY CONFIG.** `EKF2_EV_CTRL`=**4**=VELOCITY ONLY (target **9**=pos+yaw, setup_manual §A7). ⛔ `EKF2_*` **SHARED WITH THE DRONE** ⇒ operator call. 🔑🔑 **A mission RELATIVE TO START needs NO map/relocalization ⇒ OPEN NOW; only a mission ON A SAVED MAP needs it (the 0/20 blocker).** ⛔ don't say "VIO isn't localization". → `ros2_ws/docs/px4_companion_interface.md` §9
-🔴 **LOCALIZATION DEAD — 0 accepted of 20 on the map's OWN bag ⇒ pipeline fault, fails at GEOMETRY not appearance.** ⛔ never lower `Vis/MinInliers` · ⛔ don't re-map the house · ❌ the DB-param-mismatch lead is DEAD. → `indoor_mapping_slam` §17
+🔴🔴 **LOCALIZATION IS *NOT* DEAD (12-23): "0 accepted" was a COUNTING ERROR — accepted closures aren't logged.** /info: 508/541 accepted, 5 mm for 2 min, then an UNEXPLAINED steady 0.4-1 m offset. ⛔ judge only with `tools/reloc_check.sh`. → `indoor_mapping_slam` §18
 ✅ **2D GRID IS FINE** — ⛔ don't "fix" `MaxGroundHeight` (keep 0.10) or `NormalsSegmentation`.
 🗺️ **GOOD ROOM MAP `rover_data/maps/house_map_v4.db`** (bag `map_run_20260809_185011`) — walls single, scale tape-verified.
 ✅ **GEOMETRY CLOSED 11-10 (operator): the 09/10 frame rebuild DID NOT CHANGE GEOMETRY** — footprint, track, wheelbase, `ObstacleFootprint` 32.0, T3 all STAND. ⛔ **no re-tape, don't raise it.**

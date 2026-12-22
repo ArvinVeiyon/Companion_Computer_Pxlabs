@@ -44,10 +44,23 @@ The fork HAS `StandardModes.cc` (Fly-view menu = live names); the Flight Modes S
 ⏭ unknown: which upstream QGC the fork is based on → Windows Codex / operator looks at the dropdown.
 (pymavlink here is too old for msg 435 — decode `UNKNOWN_435` raw.)
 
-## ⏭ RESUME 12-23 (operator: "continue tomorrow", 12-22 ~03:30)
-**FIRST: read `~/pxlabs_docs/codex/inbox/` — 4 Codex reviews landed 12-21 22:32 → 12-22 00:06 and I said
-"waiting for Codex" for hours without looking.** 🔑 **Before saying "waiting on Codex", `ls -lt` the inbox.**
-Preview status + every number → `~/pxlabs_docs/codex/PREVIEW_NAV2_HANDOFF_2026-12-21.md` §6-9 (latest = §9).
+## ⏭ RESUME 12-24 (operator: "do it tomorrow", 12-23 ~01:30)
+**FIRST:** `ls -lt ~/pxlabs_docs/codex/inbox/` (WSL Claude + Codex both write there).
+1. ⏭ **Real `rover-map record-start` → `record-stop` test** — ~20 s, rover STILL, ~0.3 GB on ROZ-NAV2,
+   delete after. **Operator GO given for TOMORROW, not yet run.** Only untested path of the contract.
+2. Then the operator's **mapping drive** (Manual, RC, ch12 kill; setup_manual §E1b): `rover-map
+   record-start map_house` → drive ≤15 min → stop; + separate `reloc_test` bag from another spot.
+   Build on ROZ-NAV2: `tools/lidar_map_build.sh` → judge ONLY with `tools/reloc_check.sh`.
+3. Open investigation: v4 localization's steady 0.4-1 m offset after t+120 s → `indoor_mapping_slam` §18.
+**12-23 delivered:** `rover-map` = `codex-work/scripts/rover_map/rover_map.py` (`a51c9d9`), symlink
+`/home/roz/bin/rover-map` (local, NOT in git; G-Control uses the ABSOLUTE path). Contract
+`outbox/2026-12-23_rover_map_contract.md` + `outbox/2026-12-23_preview_samples.ndjson` (14 events,
+real service code). ROZ-NAV2 `ros2_ws` FF-synced to `f65c3cb` (push to temp branch → `merge --ff-only`
+→ delete → `update-ref origin/main`). Handoff to WSL: `~/pxlabs_docs/HANDOFF_2026-12-23_gcontrol_mapping_mission.md`.
+**WSL Claude (G-Control) = builds ALL indoor/outdoor GCS work; Codex reviews only.** Operator: rover first,
+fresh D500 map, outdoor GPS autonomy too; ONE AutoNav screen, Indoor (map m) + Outdoor (WGS84) frames;
+preview NOT in Plan View; NO Go button until goal contract + operator approval. G-Control 4.0.0:
+`PXLABSRunner` GONE → `Pxlabs` command layer (argv, strict host keys), endpoints 127.0.0.1:2222/2200.
 
 **✅ 12-22 DONE (offline, pushed `ros2_ws` main): BOTH Codex reviews fixed.** Projection `02354ee`
 (all 5 items) · planner items 1/3/4 `5521776` · item 2 mask generation marker `94e3591`.

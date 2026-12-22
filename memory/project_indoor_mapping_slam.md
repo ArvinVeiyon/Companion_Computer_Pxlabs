@@ -585,3 +585,22 @@ and a distribution of 17x0 says the opposite.
 the SD card while RTAB-Map saturates the CPU. Timestamps come from the bag under `--clock` so pairing
 should hold, but **if a future run's numbers look marginal, re-run with `--read-ahead-queue-size`
 before concluding anything.**
+
+# §18 — 2026-12-23: ❌❌ "0 ACCEPTED" WAS A COUNTING ERROR — LOCALIZATION ACCEPTS ~94 % OF FRAMES
+**Ruler = RTAB-Map's own `/info` stats** (`tools/reloc_check.sh` + `rtabmap_info_count.py`, records
+`Loop/*`, `Proximity/*` + `/localization_pose`), replaying `map_run_20260809_185011` vs a COPY of v4:
+- 🔴🔴 **ACCEPTED closures produce NO log line — only rejections are WARN-logged.** 08-16 (1213 "rejected,
+  ZERO accepted"), 09-04 (0/20) and my own 12-23 morning all counted log lines ⇒ all WRONG.
+  `Loop/Accepted_hypothesis_id` set on **508 / 541 frames**, `Loop/Visual_inliers` ~140-160 (threshold 12);
+  only 19 rejected. ⛔ **Never judge acceptance from the log — use /info (reloc_check.sh).**
+- ✅ **ACCURATE AT FIRST:** vs ground truth (v4 node poses at the same stamps — map built from this bag),
+  t+0-120 s: **xy err median 5 mm**, yaw 0.2° — the stale DB correction (~1 m) was fixed at once.
+- ⚠️ **OPEN — from ~t+120 s a STEADY 0.4-1.0 m / ≤6° offset** vs node poses (e.g. stationary t+265-355 s:
+  loc (0.76, 0.29) vs GT (1.17, −0.14), 0.59 m) while matching the RIGHT node (matched-node vs
+  current-node map distance 0.00 m). Unknown whether real or a GT-ruler flaw. ⏭ record
+  `loop_closure_transform` per fix, compare.
+- ❌ **WITHDRAWN (same day): "root cause = feature starvation".** It rested on log-counting + my
+  offline OpenCV pair test with STORED features (5 inliers) — RTAB's real registration gets 140+.
+  The noise-corner observation (GFTT q0.001 points on blank wall) is real but NOT shown to matter.
+- Still true: map has NO scans (built before the D500); retrieval works. Operator 12-22/23 chose a
+  FRESH map WITH the D500 anyway (WSL plan) — fine, but NOT because visual localization is dead.
