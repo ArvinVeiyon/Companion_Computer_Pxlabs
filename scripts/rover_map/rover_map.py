@@ -7,6 +7,9 @@
     /home/roz/bin/rover-map record-stop            stop it (idempotent)
     /home/roz/bin/rover-map list                   maps on ROZ-NAV2
     /home/roz/bin/rover-map live                   NDJSON stream, 5 Hz: /odom pose + /scan_lidar, until killed
+    /home/roz/bin/rover-map build-start <bag> <map>  offline map build of a recorded bag, in the background
+    /home/roz/bin/rover-map build-status           stage, progress, eta, log tail
+    /home/roz/bin/rover-map build-stop             end playback early -> partial map is saved
 
 Contract: ~/pxlabs_docs/codex/outbox/2026-12-23_rover_map_contract.md (written for WSL Claude).
 Runs on the COMPANION (G-Control's SSH target). Camera + D500 live on ROZ-NAV2 (10.10.10.11), so
@@ -35,7 +38,15 @@ EXPECTED_HZ = {
     '/fmu/out/manual_control_setpoint': None,    # only while the RC transmitter is ON
 }
 LABEL = re.compile(r'^[A-Za-z0-9_-]{1,40}$')
+BAG_NAME = re.compile(r'^[A-Za-z0-9_-]{1,80}$')   # a folder name under FIELD, never a path
 TOPIC_LINE = re.compile(r'^\s*(OK|DEAD)\s+(\S+)\s+([\d.]+) Hz')
+# Offline map build (ros2_ws/tools/lidar_map_build.sh) on ROZ-NAV2. Job files live in MAPS:
+# .build.pid (the script) · .build.meta (JSON) · .build.log (its stdout, each line "<unix_s> text")
+# · .build.stopped (build-stop was called). The rtabmap output itself goes to <map>.log.
+MAPS = '~/rover_data/maps'
+BUILD = '~/ros2_ws/tools/lidar_map_build.sh'
+BUILD_RATE = 0.3                 # bag playback rate (setup_manual E2) => build ≈ 3.3 × drive time
+BUILD_OVERHEAD_S = 40            # 15 s rtabmap start + 10 s drain + save
 
 
 def out(code, **kw):
@@ -81,9 +92,71 @@ def recorder_state():
             'minutes': minutes, 'free_gb': round(int(kv['free']) / 1e9, 1) if kv.get('free', '').isdigit() else None}
 
 
+def build_state():
+    """The build job as ROZ-NAV2 sees it: pid alive? bag play still running? meta + log lines."""
+    _, s = nav2(f'M={MAPS}; p=$(cat $M/.build.pid 2>/dev/null); alive=0; play=0; '
+                f'[ -n "$p" ] && kill -0 "$p" 2>/dev/null && alive=1; '
+                f'[ $alive = 1 ] && pgrep -P "$p" -f "bag play" >/dev/null && play=1; '
+                f'echo "pidfile=$([ -n "$p" ] && echo 1 || echo 0)"; echo "alive=$alive"; echo "play=$play"; '
+                f'echo "stopped=$([ -e $M/.build.stopped ] && echo 1 || echo 0)"; '
+                f'echo "meta=$(cat $M/.build.meta 2>/dev/null)"; echo ---LOG; tail -n 40 $M/.build.log 2>/dev/null')
+    head, _, log = s.partition('---LOG\n')
+    kv = dict(l.split('=', 1) for l in head.splitlines() if '=' in l)
+    try:
+        meta = json.loads(kv.get('meta') or 'null')
+    except ValueError:
+        meta = None
+    lines = []
+    for l in log.splitlines():
+        t, _, text = l.partition(' ')
+        if t.isdigit():
+            lines.append((int(t), text))
+    return {'pidfile': kv.get('pidfile') == '1', 'alive': kv.get('alive') == '1', 'play': kv.get('play') == '1',
+            'stopped': kv.get('stopped') == '1', 'meta': meta, 'lines': lines}
+
+
+def build_report(b):
+    """build-status JSON from build_state(). stage: starting | playing | saving | done | stopped |
+    refused | died | null (no build ever)."""
+    meta = b['meta'] or {}
+    texts = [t for _, t in b['lines']]
+    t_play = next((t for t, x in b['lines'] if x.startswith('playing ')), None)
+    result = next((x for x in reversed(texts) if ': nodes ' in x), None)
+    refused = next((x for x in texts if x.startswith('REFUSED')), None)
+    expected = (meta.get('bag_duration_s') or 0) / BUILD_RATE
+    progress = eta = None
+    died = False
+    if b['alive']:
+        if t_play is None:
+            stage, progress, eta = 'starting', 0.0, round(expected + BUILD_OVERHEAD_S)
+        elif b['play']:
+            stage = 'playing'
+            done = time.time() - t_play
+            progress = round(min(0.99, done / expected), 3) if expected else None
+            eta = round(max(0.0, expected - done) + BUILD_OVERHEAD_S - 15) if expected else None
+        else:
+            stage, progress = 'saving', 0.99    # rtabmap drains and writes the db: seconds to ~2.5 min
+    elif not b['pidfile'] and not meta:
+        stage = None
+    elif result:
+        stage, progress, eta = 'done', 1.0, 0
+    elif refused:
+        stage = 'refused'
+    elif b['stopped']:
+        stage = 'stopped'                       # stopped before playback began: no map
+    else:
+        stage, died = 'died', True
+    m = re.search(r': nodes (\d+)', result or '')
+    return dict(ok=not died and stage != 'refused', building=b['alive'], died=died, stage=stage,
+                progress=progress, eta_s=eta, map_name=meta.get('map_name'), bag=meta.get('bag'),
+                started_utc=meta.get('started_utc'), stopped=b['stopped'],
+                nodes=int(m.group(1)) if m else None,   # 0 on a 'done' build = EMPTY map, don't offer it
+                result=result or refused, log_tail=texts[-8:])
+
+
 def main(argv):
     if not argv:
-        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list | live')
+        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list | live | build-start <bag> <map> | build-status | build-stop')
     cmd = argv[0]
     if cmd == 'record-start':
         if len(argv) != 2 or not LABEL.match(argv[1]):
@@ -91,6 +164,8 @@ def main(argv):
         st = recorder_state()
         if st['alive']:
             out(1, ok=False, error='already recording', dir=st['dir'])
+        if build_state()['alive']:
+            out(1, ok=False, error='a map build is running (build-status / build-stop)')
         rc, s = nav2(f'{RECORD} start {argv[1]} --images', timeout=60)
         t, dead = topics(s)
         st = recorder_state()
@@ -125,6 +200,66 @@ def main(argv):
             out(1, ok=False, error='recorder still running after stop', detail=s.strip().splitlines()[-5:])
         out(0, ok=True, recording=False, was_recording=True, dir=st['dir'], size_gb=st2['size_gb'],
             duration_s=float(m.group(1)) if m else None)
+    if cmd == 'build-start':
+        if len(argv) != 3 or not BAG_NAME.match(argv[1]) or not LABEL.match(argv[2]):
+            out(2, ok=False, error='build-start needs <bag_dir_name> (folder under ~/rover_data/field) '
+                                   '<map_name> (1-40 of [A-Za-z0-9_-])')
+        bag, name = argv[1], argv[2]
+        if recorder_state()['alive']:
+            out(1, ok=False, error='recording in progress -- stop it first')
+        if build_state()['alive']:
+            out(1, ok=False, error='a build is already running')
+        _, s = nav2(f'd={FIELD}/{bag}; [ -f $d/metadata.yaml ] && echo bag=1; '
+                    f'[ -e {MAPS}/{name}.db ] && echo exists=1; pgrep -x rtabmap >/dev/null && echo rtabmap=1; '
+                    f'grep -q "name: /scan_lidar$" $d/metadata.yaml 2>/dev/null && echo lidar=1; '
+                    f'grep -q "name: /camera/depth/image_raw$" $d/metadata.yaml 2>/dev/null && echo images=1; '
+                    f'echo "ns=$(grep -m1 -A1 "duration:" $d/metadata.yaml 2>/dev/null | grep -o "[0-9]*$")"')
+        kv = dict(l.split('=', 1) for l in s.splitlines() if '=' in l)
+        if kv.get('bag') != '1':
+            out(1, ok=False, error=f'no bag {bag!r} in ~/rover_data/field')
+        if kv.get('exists') == '1':
+            out(1, ok=False, error=f'map {name!r} already exists')
+        if kv.get('rtabmap') == '1':
+            out(1, ok=False, error='an rtabmap is already running on ROZ-NAV2')
+        if kv.get('lidar') != '1':
+            out(1, ok=False, error='bag has no /scan_lidar')
+        # rtabmap_mapping needs colour + depth; a lidar-only bag builds an EMPTY map after minutes.
+        # ROVER_MAP_ALLOW_NO_IMAGES=1 is for testing the job plumbing only.
+        if kv.get('images') != '1' and os.environ.get('ROVER_MAP_ALLOW_NO_IMAGES') != '1':
+            out(1, ok=False, error='bag has no camera images (record with record-start)')
+        dur = int(kv['ns']) / 1e9 if kv.get('ns', '').isdigit() else None
+        meta = json.dumps({'map_name': name, 'bag': bag, 'bag_duration_s': dur, 'rate': BUILD_RATE,
+                           'started_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
+        # setsid + all fds away from SSH: the build outlives this call. The script's stdout is
+        # timestamped into .build.log so build-status can tell when playback began.
+        # A background job of a non-interactive shell starts with SIGINT IGNORED, which bash can't
+        # undo -> build-stop's INT would be a no-op before playback. env restores the default.
+        rc, s = nav2(f"M={MAPS}; rm -f $M/.build.pid $M/.build.stopped; : > $M/.build.log; "
+                     f"printf '%s' '{meta}' > $M/.build.meta; "
+                     "env --default-signal=INT setsid bash -c 'echo $$ > \"$0/.build.pid\"; exec \"$1\" \"$2\" \"$3\" \"$4\" "
+                     "> >(while IFS= read -r l; do printf \"%s %s\\n\" \"$(date +%s)\" \"$l\"; done >> \"$0/.build.log\") 2>&1' "
+                     f"\"$M\" {BUILD} {FIELD}/{bag} \"$M/{name}.db\" {BUILD_RATE} </dev/null >/dev/null 2>&1 & "
+                     "sleep 2; cat $M/.build.pid 2>/dev/null")
+        b = build_state()
+        if not b['alive']:
+            out(1, ok=False, error='build did not start', **build_report(b))
+        out(0, ok=True, building=True, map_name=name, bag=bag, bag_duration_s=dur,
+            eta_s=round(dur / BUILD_RATE + BUILD_OVERHEAD_S) if dur else None)
+    if cmd == 'build-status':
+        if len(argv) != 1:
+            out(2, ok=False, error='build-status takes no arguments')
+        out(0, **build_report(build_state()))
+    if cmd == 'build-stop':
+        if len(argv) != 1:
+            out(2, ok=False, error='build-stop takes no arguments')
+        b = build_state()
+        if not b['alive']:
+            out(0, ok=True, building=False, was_building=False, stage=build_report(b)['stage'])
+        # During playback: end ONLY the bag play -> the script drains rtabmap and saves a PARTIAL map.
+        # Before playback: INT the script's group -> its trap stops rtabmap; no map.
+        nav2(f'M={MAPS}; touch $M/.build.stopped; p=$(cat $M/.build.pid); '
+             f'pkill -INT -P "$p" -f "bag play" || kill -INT -- "-$p"')
+        out(0, ok=True, building=True, stopping=True, was_building=True, partial_map=b['play'])
     if cmd == 'live':
         if len(argv) != 1:
             out(2, ok=False, error='live takes no arguments')
