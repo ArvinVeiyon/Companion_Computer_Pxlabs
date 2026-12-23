@@ -21,8 +21,8 @@
 🗂️ **`$HOME` layout, the moved map, and the disk (61%, 10-29) → `this_machine`.** ⛔ `ros2_ws` + `codex-work` did NOT move.
 ⚠️ **sudo NEEDS the password — ⛔ NOT STORED HERE (removed 11-11): ask the operator**, then `printf '<pw>\n' | sudo -S …`. ⛔ never write it to a pushed file.
 ⚠️ **`pkill -f <pat>` MATCHES MY OWN SHELL** (self-kill, exit 144). Use `pgrep -x` / `pgrep -f "[p]attern"` + `kill`.
-🔴 **I AM A MAJOR CPU CONSUMER:** `claude` runs 55-86% of a core. Power check `vcgencmd get_throttled` (0x0 clean).
-✅ **I can read/write PX4 params myself** — `tools/set_param.py`. Don't ask the operator to read QGC.
+🔴 **I AM A MAJOR CPU CONSUMER** (55-86% of a core). Power: `vcgencmd get_throttled` (0x0 clean).
+✅ **I read/write PX4 params myself** — `tools/set_param.py`; don't ask for QGC reads.
 ⚠️ **ANYTHING >30 s MUST SAY SO OR GO TO BACKGROUND** — a silent terminal reads as a dead box. ⛔ never regex-sweep `~/.claude/projects/-home-roz/*.jsonl` (54 MB, 2m11s).
 📄 **Measurement hygiene · `cpu_catcher.sh` → `this_machine`.** 🔴 **EVERY NIC NAME IN THE DOCS IS STALE** (`lsusb` first). ✅ Boot clock RIGHT since 11-15 (RTC battery; older boots still wrong) · replays `ROS_DOMAIN_ID=42`, live 0.
 
@@ -52,7 +52,7 @@
 ## [MOTION / SAFETY]
 ✅ **REFLEX = CAMERA + LIDAR, HARDENED 12-21 → `project_rover_autonav` 12-21.** fail-open FIXED 08-10, 4/4 — perception-health gate BEFORE the clearance test (`min_valid_fraction` 0.35). 🔑 CUE: `BLOCK forward (BLIND)`. 🔑 **A high NaN count is NOT blindness** — the corridor filter drops everything outside 0.275 m by design. → §8
 ✅✅ **SPEED COMMANDS ARE HONOURED — ALL FOUR IN RPM MODE.** `RO_MAX_THR_SPEED` 0.60→**4.93**. ⛔⛔ **EVERY TORQUE-MODE RULE IS HISTORY — do not quote them.**
-✅✅ **BELOW `s_pid_min_erpm` = A DUTY-0 SHORT BRAKE** ⇒ ⛔ **NEVER 0**; 🔴 regen cut on a charged pack ⇒ spin-down is SCRUB. 🔴🔴 **THE REFLEX ONLY ZEROES THE SETPOINT — a real brake ONLY at ramp 20000** ⇒ ⛔⛔ **NEVER CUT `s_pid_ramp_erpms_s`** (emergency stop AND yaw onset); ⏭ fix = the reflex COMMANDS a brake. ⛔⛔ **DON'T CHASE IT WITH `l_current_min`.** 🔑🔑 **WHEEL RPM CANNOT MEASURE A STOP — tape or `/scan`** (both brake loggers lie). ⛔ **NEVER reset hub `1-1`** (NICs + WFB). → `esc_config_audit` §THE BRAKE PATH
+✅✅ **BELOW `s_pid_min_erpm` = A DUTY-0 SHORT BRAKE** ⇒ ⛔ **NEVER 0**; 🔴 regen cut on a charged pack ⇒ spin-down is SCRUB. 🔴🔴 **THE REFLEX ONLY ZEROES THE SETPOINT — a real brake ONLY at ramp 20000** ⇒ ⛔⛔ **NEVER CUT `s_pid_ramp_erpms_s`** (emergency stop AND yaw onset); ⏭ fix = the reflex COMMANDS a brake. 🆕 12-24 `rover_nav_manager` (offline, NOT deployed) → `todos.md`. ⛔⛔ **DON'T CHASE IT WITH `l_current_min`.** 🔑🔑 **WHEEL RPM CANNOT MEASURE A STOP — tape or `/scan`** (both brake loggers lie). ⛔ **NEVER reset hub `1-1`** (NICs + WFB). → `esc_config_audit` §THE BRAKE PATH
 🔑 **A POWERED-OFF ESC IS INDISTINGUISHABLE FROM A DEAD BUS** (`online_flags` clear + `timestamp==0`). ⛔ **ASK "are they powered?" BEFORE diagnosing CAN** — 🔑 `read_values.py` `v_in` SETTLES IT.
 ✅ **PI 5 V ACCEPTED BY OPERATOR 11-29 — HOLD LIFTED** (2nd Pi shares the rail; WFB NICs on a separate PSU, USB = data only) ⛔ don't re-open → `todos.md` top. 🔴 **360 DRIFT = FR+RL STALL when scrubbing**; ESCs LIVE = set `20261111_0047` (⛔⛔ ω WIZARD NEVER 2000); 🔑 STALL IS VOLTAGE-LIMITED (~19 A); NO motor thermistor. → `todos.md` pivot item
 🔑 **`esc_count` IS 6.** ⛔ QGC ESC health PERMANENTLY LIT ⇒ read `esc_online_flags` over DDS. ⛔ **NEVER index `esc[]` by position — key on `esc_address`.**
