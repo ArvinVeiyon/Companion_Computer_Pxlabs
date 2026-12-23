@@ -14,7 +14,7 @@
 - ⬜ **BUILD (after the test) — companion "WAIT":** watch `vehicle_local_position.eph`, stop + report BEFORE 5 m. Code only, no param.
 - ⬜ **OPERATOR DECISION (only for "keep going without GPS") —** (a) `EKF2_EV_CTRL` 4→9 (⛔ SHARED WITH THE DRONE) or (b) `local_position_is_optional` in `autonav_mode` (companion owns the stop, PX4 net gone).
 - ⏳ **WSL answers to the 5 outdoor questions** (`outbox/2026-12-24_outdoor_autonav_questions.md`: mission shape · origin · abort path · link loss · pre-Go eph display). Shapes the goal/Go interface (not built).
-- ⬜ **OPERATOR PRIORITY CALL + reply — WSL `map_pose` request** (`inbox/2026-12-24_wsl_map_pose_request.md`): which localisation feeds a rover pose on a saved map (RTAB-Map reloc / AMCL / other). Blocked on reloc pass rule + the v4 0.4-1 m offset.
+- ✅ **REPLIED 12-24 (`outbox/2026-12-24_reply_map_pose.md`): "not yet; source = RTAB-Map reloc once `reloc_check` passes"** · ⬜ BUILD it after that — WSL `map_pose` request (`inbox/2026-12-24_wsl_map_pose_request.md`): which localisation feeds a rover pose on a saved map (RTAB-Map reloc / AMCL / other). Blocked on reloc pass rule + the v4 0.4-1 m offset.
 - ⏳ WSL to confirm the null-rates fix (`c6f63d5`) on a real recording bench.
 - ✅ 12-24: `scan.mount` live in `rover-map live` · null-rates fix `c6f63d5` · outdoor questions posted · §10 doc entry `13ff6a7`.
 
