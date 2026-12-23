@@ -13,6 +13,8 @@
     /home/roz/bin/rover-map build-stop             end playback early -> partial map is saved
     /home/roz/bin/rover-map places-get <map>       named places on that map (empty list if none)
     /home/roz/bin/rover-map places-put <map>       replace them: places JSON on stdin, written atomically
+    /home/roz/bin/rover-map missions-get <map>     saved missions on that map (empty list if none)
+    /home/roz/bin/rover-map missions-put <map>     replace them: missions JSON on stdin, written atomically
 
 Contract: ~/pxlabs_docs/codex/outbox/2026-12-23_rover_map_contract.md (written for WSL Claude).
 Runs on the COMPANION (G-Control's SSH target). Camera + D500 live on ROZ-NAV2 (10.10.10.11), so
@@ -61,6 +63,11 @@ EXPORT = os.path.expanduser('~/map_export')      # map-get output, on the COMPAN
 # the map-get YAML, metres / rad. sha256 = the map image G-Control placed them on, stored as given.
 PLACES_MAX = 500
 PLACES_MAX_BYTES = 256 * 1024
+# Missions (WSL 12-24): MAPS/<map>.missions.json, same store rules. A step names a place id of THAT map;
+# missions-put refuses ids not in <map>.places.json, so mission-start never meets a dangling place.
+MISSIONS_MAX = 200
+MISSION_STEPS_MAX = 100
+WAIT_MAX_S = 600
 
 
 def out(code, **kw):
@@ -218,9 +225,62 @@ def check_places(doc, name):
     return None
 
 
+def check_missions(doc, name, place_ids):
+    """-> error string, or None if doc is a valid missions document for map `name`."""
+    if not isinstance(doc, dict) or doc.get('map') != name:
+        return f'"map" must be {name!r}'
+    missions = doc.get('missions')
+    if not isinstance(missions, list) or len(missions) > MISSIONS_MAX:
+        return f'"missions" must be a list of at most {MISSIONS_MAX}'
+    ids = set()
+    for i, m in enumerate(missions):
+        if not isinstance(m, dict):
+            return f'missions[{i}] is not an object'
+        if not isinstance(m.get('id'), str) or not m['id'] or m['id'] in ids:
+            return f'missions[{i}].id must be a non-empty, unique string'
+        ids.add(m['id'])
+        if not isinstance(m.get('name'), str) or not m['name'].strip():
+            return f'missions[{i}].name must be a non-empty string'
+        steps = m.get('steps')
+        if not isinstance(steps, list) or not 1 <= len(steps) <= MISSION_STEPS_MAX:
+            return f'missions[{i}].steps must be a list of 1-{MISSION_STEPS_MAX}'
+        for j, st in enumerate(steps):
+            if not isinstance(st, dict) or not isinstance(st.get('place'), str):
+                return f'missions[{i}].steps[{j}].place must be a place id (string)'
+            if st['place'] not in place_ids:
+                return f'missions[{i}].steps[{j}].place {st["place"]!r} is not a place on {name} (places-get)'
+            if not (finite(st.get('wait_s')) and 0 <= st['wait_s'] <= WAIT_MAX_S):
+                return f'missions[{i}].steps[{j}].wait_s must be 0-{WAIT_MAX_S} s'
+    return None
+
+
+def store_get(name, kind, empty):
+    """<map>.<kind>.json from ROZ-NAV2 -> dict, or `empty` if none yet. Unknown map => exit 1."""
+    rc, s = nav2(f'[ -e {MAPS}/{name}.db ] || {{ echo nomap; exit 0; }}; cat {MAPS}/{name}.{kind}.json 2>/dev/null || echo none')
+    if s.strip() == 'nomap':
+        out(1, ok=False, error=f'no map {name!r}')
+    if s.strip() == 'none':
+        return empty
+    try:
+        return json.loads(s)
+    except ValueError:
+        out(1, ok=False, error=f'{name}.{kind}.json on ROZ-NAV2 is not valid JSON')
+
+
+def store_put(name, kind, doc):
+    # temp file in the same folder + mv = atomic: a reader sees the old file or the new one, never half
+    rc, s = nav2(f'[ -e {MAPS}/{name}.db ] || {{ echo nomap; exit 0; }}; '
+                 f't=$(mktemp {MAPS}/.{name}.{kind}.XXXXXX) && cat > "$t" && chmod 644 "$t" && '
+                 f'mv -f "$t" {MAPS}/{name}.{kind}.json && echo written', stdin=json.dumps(doc, indent=1))
+    if s.strip() == 'nomap':
+        out(1, ok=False, error=f'no map {name!r}')
+    if rc != 0 or s.strip() != 'written':
+        out(1, ok=False, error='write on ROZ-NAV2 failed', detail=s.strip().splitlines()[-3:])
+
+
 def main(argv):
     if not argv:
-        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list [--all] | map-get <map> | live | build-start <bag> <map> | build-status | build-stop | places-get <map> | places-put <map> < json')
+        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list [--all] | map-get <map> | live | build-start <bag> <map> | build-status | build-stop | places-get|missions-get <map> | places-put|missions-put <map> < json')
     cmd = argv[0]
     if cmd == 'record-start':
         if len(argv) != 2 or not LABEL.match(argv[1]):
@@ -431,43 +491,37 @@ def main(argv):
         with open(metaf, 'w') as f:
             json.dump({'db_size': db_size, 'db_mtime': db_mtime, 'result': result}, f)
         out(0, **result, cached=False)
-    if cmd in ('places-get', 'places-put'):
+    if cmd in ('places-get', 'places-put', 'missions-get', 'missions-put'):
         if len(argv) != 2 or not LABEL.match(argv[1]):
             out(2, ok=False, error=f'{cmd} needs one map name: 1-40 of [A-Za-z0-9_-]')
-        name = argv[1]
-        f = f'{MAPS}/{name}.places.json'
-        if cmd == 'places-get':
-            rc, s = nav2(f'[ -e {MAPS}/{name}.db ] || {{ echo nomap; exit 0; }}; cat {f} 2>/dev/null || echo none')
-            if s.strip() == 'nomap':
-                out(1, ok=False, error=f'no map {name!r}')
-            if s.strip() == 'none':
-                out(0, ok=True, map=name, sha256=None, places=[], updated_utc=None)
-            try:
-                doc = json.loads(s)
-            except ValueError:
-                out(1, ok=False, error=f'{name}.places.json on ROZ-NAV2 is not valid JSON')
-            out(0, ok=True, **doc)
+        name, kind = argv[1], cmd.split('-')[0]
+        empty = ({'map': name, 'sha256': None, 'places': [], 'updated_utc': None} if kind == 'places'
+                 else {'map': name, 'missions': [], 'updated_utc': None})
+        if cmd.endswith('-get'):
+            out(0, ok=True, **store_get(name, kind, empty))
         raw = sys.stdin.read(PLACES_MAX_BYTES + 1)
         if len(raw) > PLACES_MAX_BYTES:
-            out(2, ok=False, error=f'places JSON larger than {PLACES_MAX_BYTES} bytes')
+            out(2, ok=False, error=f'{kind} JSON larger than {PLACES_MAX_BYTES} bytes')
         try:
             doc = json.loads(raw)
         except ValueError as e:
             out(2, ok=False, error=f'stdin is not JSON: {e}')
-        err = check_places(doc, name)
-        if err:
-            out(2, ok=False, error=err)
-        doc = {'map': name, 'sha256': doc.get('sha256'), 'places': doc['places'],
-               'updated_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
-        # temp file in the same folder + mv = atomic: a reader sees the old file or the new one, never half
-        rc, s = nav2(f'[ -e {MAPS}/{name}.db ] || {{ echo nomap; exit 0; }}; '
-                     f't=$(mktemp {MAPS}/.{name}.places.XXXXXX) && cat > "$t" && chmod 644 "$t" && '
-                     f'mv -f "$t" {f} && echo written', stdin=json.dumps(doc, indent=1))
-        if s.strip() == 'nomap':
-            out(1, ok=False, error=f'no map {name!r}')
-        if rc != 0 or s.strip() != 'written':
-            out(1, ok=False, error='write on ROZ-NAV2 failed', detail=s.strip().splitlines()[-3:])
-        out(0, ok=True, map=name, count=len(doc['places']), updated_utc=doc['updated_utc'])
+        now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+        if kind == 'places':
+            err = check_places(doc, name)
+            if err:
+                out(2, ok=False, error=err)
+            doc = {'map': name, 'sha256': doc.get('sha256'), 'places': doc['places'], 'updated_utc': now}
+        else:
+            place_ids = {p.get('id') for p in store_get(name, 'places', empty | {'places': []}).get('places', [])}
+            err = check_missions(doc, name, place_ids)
+            if err:
+                out(2, ok=False, error=err)
+            doc = {'map': name, 'missions': [{'id': m['id'], 'name': m['name'],
+                                              'steps': [{'place': st['place'], 'wait_s': st['wait_s']} for st in m['steps']]}
+                                             for m in doc['missions']], 'updated_utc': now}
+        store_put(name, kind, doc)
+        out(0, ok=True, map=name, count=len(doc[kind]), updated_utc=now)
     out(2, ok=False, error=f'unknown command {cmd!r}')
 
 
