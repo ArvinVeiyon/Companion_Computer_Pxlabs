@@ -15,6 +15,11 @@
     /home/roz/bin/rover-map places-put <map>       replace them: places JSON on stdin, written atomically
     /home/roz/bin/rover-map missions-get <map>     saved missions on that map (empty list if none)
     /home/roz/bin/rover-map missions-put <map>     replace them: missions JSON on stdin, written atomically
+    /home/roz/bin/rover-map plan-preview <map>     path to a goal WITHOUT driving; {"goal":{x,y,yaw}} or {"place":id} on stdin
+    /home/roz/bin/rover-map goto <map>             drive to ONE goal (same stdin); a new goto replaces a running one
+    /home/roz/bin/rover-map mission-start <map>    {"mission":id} or {"steps":[{place|x,y,yaw?,wait_s}]} on stdin
+    /home/roz/bin/rover-map nav-status             state, reason, goal, progress (poll <= 1 s: it is the keep-alive)
+    /home/roz/bin/rover-map nav-cancel             end the job now (idempotent)
 
 Contract: ~/pxlabs_docs/codex/outbox/2026-12-23_rover_map_contract.md (written for WSL Claude).
 Runs on the COMPANION (G-Control's SSH target). Camera + D500 live on ROZ-NAV2 (10.10.10.11), so
@@ -22,8 +27,12 @@ the recorder (ros2_ws/tools/field_record.sh --images) runs THERE, over the inter
 ⛔ Never commands the rover and never writes a parameter. Recording needs the operator's
 explicit confirmation -- G-Control asks before calling record-start.
 Exit: 0 done (see "ok") · 1 refused / failed · 2 usage · 3 ROZ-NAV2 unreachable.
+Navigation (goto / mission-start / nav-*): rover_nav_manager on ROZ-NAV2 (ros2_ws), reached through its
+file spool by nav_spool.py over SSH. ⛔ Moves the rover ONLY if PX4 is already in AutoNav AND the operator
+armed it; nav-status is the link keep-alive (no poll for 5 s => the rover holds).
 """
 import hashlib
+import shlex
 import json
 import os
 import re
@@ -278,6 +287,59 @@ def store_put(name, kind, doc):
         out(1, ok=False, error='write on ROZ-NAV2 failed', detail=s.strip().splitlines()[-3:])
 
 
+def nav(args, timeout=20):
+    """Run nav_spool.py on ROZ-NAV2 (fed over stdin, nothing deployed) -> its JSON. Manager down => exit 1."""
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'nav_spool.py')
+    if os.environ.get('ROVER_MAP_NAV_LOCAL') == '1':      # desk test hook: offline manager on THIS host
+        p = subprocess.run(['python3', path] + args, capture_output=True, text=True, timeout=timeout)
+        rc, s = p.returncode, p.stdout + p.stderr
+    else:
+        rc, s = nav2('python3 - ' + ' '.join(shlex.quote(a) for a in args), timeout=timeout,
+                     stdin=open(path).read())
+    try:
+        r = json.loads(s.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        out(1, ok=False, error='no answer from nav_spool', detail=s.strip().splitlines()[-3:])
+    if rc == 4:
+        out(1, **r)
+    return r
+
+
+def nav_goal(name, req, places):
+    """{"goal":{x,y,yaw}} or {"place":id} -> {'x','y','yaw','place'} in map metres, or exit 2."""
+    if isinstance(req.get('place'), str):
+        p = places.get(req['place'])
+        if not p:
+            out(2, ok=False, error=f'place {req["place"]!r} is not on {name} (places-get)')
+        return {'x': p['x'], 'y': p['y'], 'yaw': p.get('yaw'), 'place': p['id']}
+    g = req.get('goal')
+    if not isinstance(g, dict) or not (finite(g.get('x')) and finite(g.get('y'))) or \
+            not (g.get('yaw') is None or finite(g['yaw'])):
+        out(2, ok=False, error='need {"goal":{"x","y","yaw"|null}} (map metres, rad) or {"place":"<id>"}')
+    return {'x': g['x'], 'y': g['y'], 'yaw': g.get('yaw'), 'place': None}
+
+
+def nav_preflight(name, need_places):
+    """Companion-side start checks (Vinoth 12-24): the manager runs on THIS map, places were marked on
+    THIS map image, no recording / map build. -> places by id."""
+    st = nav(['status'])
+    if st.get('map') != name:
+        out(1, ok=False, error='refused', reason='wrong_map',
+            detail=f'navigation is running on {st.get("map")!r}, not {name!r}')
+    places = {}
+    if need_places:
+        doc = store_get(name, 'places', {'places': [], 'sha256': None})
+        try:
+            map_sha = json.load(open(os.path.join(EXPORT, name, 'meta.json')))['result']['sha256']
+        except (OSError, ValueError, KeyError):
+            out(1, ok=False, error='refused', reason='map_not_exported', detail=f'run map-get {name} first')
+        if doc.get('sha256') != map_sha:
+            out(1, ok=False, error='refused', reason='places_map_mismatch',
+                detail='places were marked on a different image of this map -- re-check them in G-Control')
+        places = {p['id']: p for p in doc.get('places', [])}
+    return places
+
+
 def main(argv):
     if not argv:
         out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list [--all] | map-get <map> | live | build-start <bag> <map> | build-status | build-stop | places-get|missions-get <map> | places-put|missions-put <map> < json')
@@ -522,6 +584,57 @@ def main(argv):
                                              for m in doc['missions']], 'updated_utc': now}
         store_put(name, kind, doc)
         out(0, ok=True, map=name, count=len(doc[kind]), updated_utc=now)
+    if cmd in ('nav-status', 'nav-cancel'):
+        if len(argv) != 1:
+            out(2, ok=False, error=f'{cmd} takes no arguments')
+        r = nav(['status'] if cmd == 'nav-status' else ['cmd', json.dumps({'cmd': 'cancel'})])
+        out(0 if r.get('ok') else 1, **r)
+    if cmd in ('plan-preview', 'goto', 'mission-start'):
+        if len(argv) != 2 or not LABEL.match(argv[1]):
+            out(2, ok=False, error=f'{cmd} needs one map name: 1-40 of [A-Za-z0-9_-]')
+        name = argv[1]
+        try:
+            req = json.loads(sys.stdin.read(PLACES_MAX_BYTES))
+        except ValueError as e:
+            out(2, ok=False, error=f'stdin is not JSON: {e}')
+        if not isinstance(req, dict):
+            out(2, ok=False, error='stdin must be a JSON object')
+        uses_places = 'place' in req or 'mission' in req or any(
+            isinstance(st, dict) and 'place' in st for st in req.get('steps') or [])
+        places = nav_preflight(name, uses_places)
+        if cmd == 'plan-preview':
+            body = {'cmd': 'plan', 'goal': nav_goal(name, req, places)}
+            if isinstance(req.get('start'), dict):
+                body['start'] = req['start']
+            r = nav(['cmd', json.dumps(body), '25'], timeout=40)
+            out(0 if r.get('ok') else 1, **r)
+        if recorder_state()['alive']:
+            out(1, ok=False, error='refused', reason='recording_running')
+        if build_state()['alive']:
+            out(1, ok=False, error='refused', reason='build_running')
+        if cmd == 'goto':
+            body = {'cmd': 'goto', 'goal': nav_goal(name, req, places)}
+        else:
+            mname = None
+            if isinstance(req.get('mission'), str):
+                ms = {m['id']: m for m in store_get(name, 'missions', {'missions': []}).get('missions', [])}
+                m = ms.get(req['mission'])
+                if not m:
+                    out(2, ok=False, error=f'mission {req["mission"]!r} is not on {name} (missions-get)')
+                raw_steps, mname = m['steps'], m['name']
+            elif isinstance(req.get('steps'), list) and req['steps']:
+                raw_steps = req['steps']
+            else:
+                out(2, ok=False, error='need {"mission":"<id>"} or {"steps":[...]}')
+            steps = []
+            for st in raw_steps:
+                if not isinstance(st, dict):
+                    out(2, ok=False, error='each step must be an object')
+                g = nav_goal(name, {'place': st['place']} if 'place' in st else {'goal': st}, places)
+                steps.append({**g, 'wait_s': st.get('wait_s', 0)})
+            body = {'cmd': 'mission', 'name': mname, 'steps': steps}
+        r = nav(['cmd', json.dumps(body)])
+        out(0 if r.get('ok') else 1, **r)
     out(2, ok=False, error=f'unknown command {cmd!r}')
 
 
