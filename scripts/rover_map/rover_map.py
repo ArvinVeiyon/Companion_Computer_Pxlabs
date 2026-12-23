@@ -6,6 +6,7 @@
                                                    (--fast: no rates, topics/dead = null)
     /home/roz/bin/rover-map record-stop            stop it (idempotent)
     /home/roz/bin/rover-map list                   maps on ROZ-NAV2
+    /home/roz/bin/rover-map live                   NDJSON stream, 5 Hz: /odom pose + /scan_lidar, until killed
 
 Contract: ~/pxlabs_docs/codex/outbox/2026-12-23_rover_map_contract.md (written for WSL Claude).
 Runs on the COMPANION (G-Control's SSH target). Camera + D500 live on ROZ-NAV2 (10.10.10.11), so
@@ -15,7 +16,9 @@ explicit confirmation -- G-Control asks before calling record-start.
 Exit: 0 done (see "ok") · 1 refused / failed · 2 usage · 3 ROZ-NAV2 unreachable.
 """
 import json
+import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -80,7 +83,7 @@ def recorder_state():
 
 def main(argv):
     if not argv:
-        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list')
+        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list | live')
     cmd = argv[0]
     if cmd == 'record-start':
         if len(argv) != 2 or not LABEL.match(argv[1]):
@@ -122,6 +125,23 @@ def main(argv):
             out(1, ok=False, error='recorder still running after stop', detail=s.strip().splitlines()[-5:])
         out(0, ok=True, recording=False, was_recording=True, dir=st['dir'], size_gb=st2['size_gb'],
             duration_s=float(m.group(1)) if m else None)
+    if cmd == 'live':
+        if len(argv) != 1:
+            out(2, ok=False, error='live takes no arguments')
+        # Streamer runs on ROZ-NAV2 (where the topics are), fed over stdin -> nothing to deploy there.
+        # G-Control stops it with SIGTERM or by closing SSH; the remote side exits on its next write.
+        script = open(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'live_stream.py'))
+        p = subprocess.Popen(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
+                              '-o', 'ServerAliveInterval=5', NAV2,
+                              'source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
+                              'exec python3 -u -'], stdin=script)
+        stopped = []                        # a killed ssh also returns 255 — don't report it as link loss
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(sig, lambda *_: (stopped.append(1), p.terminate()))
+        rc = p.wait()
+        if rc == 255 and not stopped:
+            out(3, ok=False, error='ROZ-NAV2 unreachable or link lost')
+        sys.exit(0)
     if cmd == 'list':
         _, s = nav2('for f in ~/rover_data/maps/*.db; do [ -e "$f" ] && '
                     'echo "$(basename "$f" .db)|$(stat -c "%s|%Y" "$f")"; done')
