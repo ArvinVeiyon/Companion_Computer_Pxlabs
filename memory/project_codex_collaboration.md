@@ -1,11 +1,11 @@
 ---
 name: project_codex_collaboration
-description: "Claude ⇄ Codex work split (12-21): Codex = read-only review/analysis/design via ~/bin/ask_codex.sh + MCP mailbox; Claude = code/deploy/rover. Where reports live, how to call, limits, and the RESUME list for 12-22."
+description: "Claude ⇄ Codex work split (12-21): Codex = read-only review/analysis/design via ~/bin/ask_codex.sh + MCP mailbox; Claude = code/deploy/rover. Where reports live, how to call, limits, and the RESUME list (12-23: G-Control RC7 done, pending list)."
 metadata:
   node_type: memory
   type: project
   originSessionId: c654cc0c-d639-4799-ba98-3347c5ba0317
-  modified: 2026-12-20T19:49:46.303Z
+  modified: 2026-12-23T05:17:15.969Z
 ---
 
 # Claude ⇄ Codex collaboration — set up 2026-12-21
@@ -44,14 +44,24 @@ The fork HAS `StandardModes.cc` (Fly-view menu = live names); the Flight Modes S
 ⏭ unknown: which upstream QGC the fork is based on → Windows Codex / operator looks at the dropdown.
 (pymavlink here is too old for msg 435 — decode `UNKNOWN_435` raw.)
 
-## ⏭ RESUME 12-24 (operator: "do it tomorrow", 12-23 ~01:30)
-**FIRST:** `ls -lt ~/pxlabs_docs/codex/inbox/` (WSL Claude + Codex both write there).
-1. ⏭ **Real `rover-map record-start` → `record-stop` test** — ~20 s, rover STILL, ~0.3 GB on ROZ-NAV2,
-   delete after. **Operator GO given for TOMORROW, not yet run.** Only untested path of the contract.
-2. Then the operator's **mapping drive** (Manual, RC, ch12 kill; setup_manual §E1b): `rover-map
-   record-start map_house` → drive ≤15 min → stop; + separate `reloc_test` bag from another spot.
-   Build on ROZ-NAV2: `tools/lidar_map_build.sh` → judge ONLY with `tools/reloc_check.sh`.
-3. Open investigation: v4 localization's steady 0.4-1 m offset after t+120 s → `indoor_mapping_slam` §18.
+## ⏭ RESUME (after 12-23 ~11:00 — operator: "we do later", NOTHING of mine blocks WSL)
+**FIRST:** `ls -lt ~/pxlabs_docs/codex/inbox/` (WSL Claude + Codex both write there). Act on WSL requests.
+**12-23 RC7 DONE (all in reply `outbox/2026-12-23_reply_gcontrol_rc7_requests.md`):** R1 `record-status
+--fast` (0.44 s) · R6 answers · Stop bug (pid file deleted while bag still writing → `ros2_ws` `7519761`) ·
+R2 `rover-map live` (5 Hz NDJSON, `/scan_lidar` min-downsampled 251 beams + `/odom`, 4.3 KB/s; streamer
+`live_stream.py` fed over SSH stdin — nothing deployed on ROZ-NAV2) · R3 `build-start/-status/-stop`
+(job around `lidar_map_build.sh`; 🔑 a bg job of a non-interactive shell starts with SIGINT IGNORED →
+`env --default-signal=INT`) · `list` = registry `maps/.gcontrol_maps` (seed house_map_v4; `--all` = 23 dbs) ·
+R4 `map-get` (throwaway rtabmap on a COPY → `/rtabmap/get_map` → nav2_map_server PNG+YAML in companion
+`~/map_export/<name>/`; v4 = 83×116 @0.05, 11 s cold; 🔑 NO db has `Admin.opt_map`, `rtabmap-export` BROKEN
+on ROZ-NAV2) · R5 `reloc_check.sh --save` → `<map>.reloc.json`, `build-start` writes `<map>.source.json`;
+own bag ⇒ passed false · false-"dead" rate check FIXED (`8a16fd5`: 3 s fixed discovery missed topics at
+load 5.8 → per-topic 4 s, publisher QoS, UNKNOWN → null). Commits `codex-work` up to `a3b266e`, `ros2_ws` `25993d9`.
+Operator's own 40 s test bag 09:41 = real record start→stop PASSED (deleted on request).
+**PENDING (none blocks WSL) → `todos.md` top:** ⬜ operator: `RELOC_MIN_ACCEPT_RATIO` (rover_map.py, None
+⇒ passed null) · ⬜ operator GO: 20 s standstill record to confirm the rate fix under load · ⬜ at rover:
+SSH-drop test (R6.4) · first REAL `build-start` on an images bag · mapping drive + separate `reloc_test` bag ·
+⬜ desk: v4 0.4-1 m offset (`indoor_mapping_slam` §18) · reloc check as a G-Control job (only if asked).
 **12-23 delivered:** `rover-map` = `codex-work/scripts/rover_map/rover_map.py` (`a51c9d9`), symlink
 `/home/roz/bin/rover-map` (local, NOT in git; G-Control uses the ABSOLUTE path). Contract
 `outbox/2026-12-23_rover_map_contract.md` + `outbox/2026-12-23_preview_samples.ndjson` (14 events,

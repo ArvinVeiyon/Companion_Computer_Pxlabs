@@ -8,8 +8,20 @@
 
 ---
 
-# ⏭⏭ 2026-12-23 RESUME — fix the 4 Codex review findings (offline) → `project_codex_collaboration` RESUME 12-23
-- ⬜ projection_node/alignment fixes (`inbox/2026-12-22_projection_review.md`) · ⬜ core.py sweep/validate_path + mask generation (`inbox/2026-12-22_preview_planner_v2_review.md`) · ⬜ then layer C rest (SSH wrapper, single-active lock, revocation stream, ROZ-NAV2 benchmark).
+# ⏭⏭ 2026-12-23 (late morning) — G-CONTROL RC7 COMPANION SIDE DONE · PENDING LIST (operator: "we do later") → `project_codex_collaboration` RESUME
+> Nothing here blocks WSL Claude's G-Control work. R1-R6 + R2-R5 LIVE, reply `~/pxlabs_docs/codex/outbox/2026-12-23_reply_gcontrol_rc7_requests.md`.
+- ⬜ **OPERATOR DECISION — reloc "Localised" pass rule:** `RELOC_MIN_ACCEPT_RATIO` in `codex-work/scripts/rover_map/rover_map.py` (None ⇒ every map `passed: null` = "not judged"). Judged at read time ⇒ no re-run needed.
+- ⬜ **OPERATOR GO — 20 s standstill `rover-map record-start` → stop** to confirm the false-"dead" rate fix (`ros2_ws` `8a16fd5`) UNDER LOAD (WSL asked). Delete the bag after unless told to keep.
+- ⬜ **AT ROVER — SSH-drop test (R6.4):** does the recorder survive G-Control's SSH dropping after / during `record-start`? Told WSL "very likely yes, untested".
+- ⬜ **AT ROVER — first REAL `rover-map build-start`** on a bag WITH images (only tested on the lidar-only 12-21 bag via `ROVER_MAP_ALLOW_NO_IMAGES=1`).
+- ⬜ **AT ROVER — mapping drive** (Manual, RC, ch12 kill; setup_manual §E1b): `rover-map record-start map_house` ≤15 min + a SEPARATE `reloc_test` bag from another spot → `build-start` → `reloc_check.sh <map> <reloc_test> --save`.
+- ⬜ **DESK — v4 localization steady 0.4-1 m offset after t+120 s** → `indoor_mapping_slam` §18.
+- ⬜ **DESK, only if WSL/operator asks — reloc check as a G-Control job** (like R3).
+- ⬜ **Certified costmap `8e32a72` deploy to ROZ-NAV2 — needs operator go.** · ⏳ Codex owes: certified-costmap review, Smac 30° crab cause, 2026-12-22 service A/B (5 choices).
+- ✅ 12-23: Stop bug (`7519761`) · `list` filtered to registry `maps/.gcontrol_maps` (`--all` = everything) · R4 `map-get` (v4 grid exported + eyeballed = the room) · operator's 40 s test bag = real record start→stop PASSED, deleted on request.
+
+# ✅ 2026-12-23 RESUME — fix the 4 Codex review findings (offline) — ✅ DONE 12-22/23 (`02354ee` `5521776` `94e3591` `47ec2da`, see `project_codex_collaboration`)
+- ✅ projection_node/alignment fixes (`inbox/2026-12-22_projection_review.md`) · ✅ core.py sweep/validate_path + mask generation (`inbox/2026-12-22_preview_planner_v2_review.md`) · ⬜ then layer C rest (SSH wrapper, single-active lock, revocation stream, ROZ-NAV2 benchmark).
 - ✅✅ QGC AutoNav label: Windows Codex patched it (QGC 5.1.5 `3a67d31`) — **OPERATOR CONFIRMED 12-22: Fly-view mode menu shows "AutoNav"** (running app); Setup → Flight Modes page ("AutoNav (External 1)") not yet checked. Original item below stays for history.
 
 # 🆕 2026-12-21 — ROUTE PREVIEW STARTED · QGC "External Mode" EXPLAINED · OS IMAGE PARKED
