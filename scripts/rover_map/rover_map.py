@@ -2,7 +2,8 @@
 """rover-map — the companion command G-Control calls for indoor mapping. ONE JSON line on stdout.
 
     /home/roz/bin/rover-map record-start <label>   start a MAPPING bag on ROZ-NAV2
-    /home/roz/bin/rover-map record-status          recording? size, minutes, per-topic rates
+    /home/roz/bin/rover-map record-status [--fast] recording? size, minutes, per-topic rates
+                                                   (--fast: no rates, topics/dead = null)
     /home/roz/bin/rover-map record-stop            stop it (idempotent)
     /home/roz/bin/rover-map list                   maps on ROZ-NAV2
 
@@ -95,9 +96,12 @@ def main(argv):
         out(0, ok=True, recording=True, dir=st['dir'], free_gb=st['free_gb'], topics=t, dead=dead,
             expected_hz=EXPECTED_HZ)
     if cmd == 'record-status':
+        if argv[1:] not in ([], ['--fast']):
+            out(2, ok=False, error='record-status takes only --fast')
+        fast = argv[1:] == ['--fast']                   # one SSH hop, no rate measurement (~0.4 s)
         st = recorder_state()
-        t, dead = {}, []
-        if st['alive']:
+        t, dead = (None, None) if fast else ({}, [])    # None = not measured
+        if st['alive'] and not fast:
             _, s = nav2(f'{RECORD} status', timeout=40)
             t, dead = topics(s)
         died = st['pidfile'] and not st['alive']        # pid file left behind = it did not stop cleanly
