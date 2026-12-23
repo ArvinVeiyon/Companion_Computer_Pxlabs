@@ -27,7 +27,7 @@
 - ⬜ **AT ROVER — SSH-drop test (R6.4):** does the recorder survive G-Control's SSH dropping after / during `record-start`? Told WSL "very likely yes, untested".
 - ⬜ **AT ROVER — first REAL `rover-map build-start`** on a bag WITH images (only tested on the lidar-only 12-21 bag via `ROVER_MAP_ALLOW_NO_IMAGES=1`).
 - ⬜ **AT ROVER — mapping drive** (Manual, RC, ch12 kill; setup_manual §E1b): `rover-map record-start map_house` ≤15 min + a SEPARATE `reloc_test` bag from another spot → `build-start` → `reloc_check.sh <map> <reloc_test> --save`.
-- ⬜ **DESK — v4 localization steady 0.4-1 m offset after t+120 s** → `indoor_mapping_slam` §18.
+- ✅ **12-24 DESK — v4 "0.4-1 m offset" = RULER ERROR** (raw `Node.pose` vs optimised map); real error median ~3 cm, p90 ~10 cm → `indoor_mapping_slam` §18. ⬜ follow-ups: rare 26-47° yaw outliers · relocalization on a SEPARATE bag (mapping drive) · fix `rtabmap_localization.yaml` OptimizeMaxError comment (operator go for any config change).
 - ⬜ **DESK, only if WSL/operator asks — reloc check as a G-Control job** (like R3).
 - ⬜ **Certified costmap `8e32a72` deploy to ROZ-NAV2 — needs operator go.** · ⏳ Codex owes: certified-costmap review, Smac 30° crab cause, 2026-12-22 service A/B (5 choices).
 - ✅ 12-23: Stop bug (`7519761`) · `list` filtered to registry `maps/.gcontrol_maps` (`--all` = everything) · R4 `map-get` (v4 grid exported + eyeballed = the room) · operator's 40 s test bag = real record start→stop PASSED, deleted on request.

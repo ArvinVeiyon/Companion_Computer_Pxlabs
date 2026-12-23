@@ -595,7 +595,17 @@ before concluding anything.**
   only 19 rejected. ⛔ **Never judge acceptance from the log — use /info (reloc_check.sh).**
 - ✅ **ACCURATE AT FIRST:** vs ground truth (v4 node poses at the same stamps — map built from this bag),
   t+0-120 s: **xy err median 5 mm**, yaw 0.2° — the stale DB correction (~1 m) was fixed at once.
-- ⚠️ **OPEN — from ~t+120 s a STEADY 0.4-1.0 m / ≤6° offset** vs node poses (e.g. stationary t+265-355 s:
+- ✅✅ **RESOLVED 2026-12-24 — THE 0.4-1 m "OFFSET" WAS A RULER ERROR, NOT LOCALIZATION.** `Node.pose` in the
+  .db = RAW ODOMETRY pose; RTAB-Map (and the exported 2D grid) use the OPTIMISED graph (v4 Link table:
+  256 odom · **32 global loop · 42 local-space** links ⇒ optimised vs raw median **0.77 m**, max 1.09). Ruler =
+  `rover_data/maps/v4_poses_poses.txt` (08-09 export, optimised, 130 nodes). Localization vs OPTIMISED pose,
+  3 replays (odom ×0.8418; default / `OptimizeMaxError` 3 / + `ProximityBySpace` false): **xy median 2.5-3.3 cm,
+  p90 8-10 cm, max 19-26 cm, yaw median ~1.1°** — ⚠️ rare yaw outliers 26-47° (unexplained). Settings made NO
+  difference. ⛔ **Never use `Node.pose` as ground truth — use optimised poses.** ⚠️ Same bag that built the map
+  ⇒ accuracy proven, RELOCALIZATION from a new visit still needs a separate bag. Codex review
+  `~/pxlabs_docs/codex/20261224_013325.md`: YAML comment "OptimizeMaxError 0 needed for large corrections" is
+  WRONG (ratio vs std-dev). Scripts (temp) `~/.claude/jobs/f3e022d8/tmp/{run_scaled.sh,analyse.py}`.
+- 🗄 (history) ⚠️ **OPEN — from ~t+120 s a STEADY 0.4-1.0 m / ≤6° offset** vs node poses (e.g. stationary t+265-355 s:
   loc (0.76, 0.29) vs GT (1.17, −0.14), 0.59 m) while matching the RIGHT node (matched-node vs
   current-node map distance 0.00 m). Unknown whether real or a GT-ruler flaw. ⏭ record
   `loop_closure_transform` per fix, compare.
