@@ -1,6 +1,6 @@
 ---
 name: project_codex_collaboration
-description: "Claude ⇄ Codex work split (12-21): Codex = read-only review/analysis/design via ~/bin/ask_codex.sh + MCP mailbox; Claude = code/deploy/rover. Where reports live, how to call, limits, and the RESUME list (12-23: G-Control RC7 done, pending list)."
+description: "Claude ⇄ Codex work split (12-21): Codex = read-only review/analysis/design via ~/bin/ask_codex.sh + MCP mailbox; Claude = code/deploy/rover. Where reports live, how to call, limits, and the RESUME list (12-23: G-Control RC7 done, pending list; 12-24: outdoor Qs posted, map_pose request UNANSWERED)."
 metadata:
   node_type: memory
   type: project
@@ -45,6 +45,7 @@ The fork HAS `StandardModes.cc` (Fly-view menu = live names); the Flight Modes S
 (pymavlink here is too old for msg 435 — decode `UNKNOWN_435` raw.)
 
 ## ⏭ RESUME (after 12-23 ~11:00 — operator: "we do later", NOTHING of mine blocks WSL)
+**12-24 ~00:10-00:35:** ✅ `scan.mount` in `rover-map live` (`outbox/2026-12-24_reply_live_scan_mount.md`) · ✅ 3/9 null rates = `field_record.sh status` ignored the image topics → `ros2_ws` `c6f63d5` (fake-pid tested; WSL to confirm on a real bench) · ✅ posted `outbox/2026-12-24_outdoor_autonav_questions.md` (5 Qs + operator GPS-degrade rule + PX4 Land-fallback finding) ⏳ awaiting WSL answers · 🔴 **UNANSWERED: `inbox/2026-12-24_wsl_map_pose_request.md`** (optional `map_pose` in `rover-map live`; asks WHICH localisation feeds it = OPERATOR PRIORITY CALL; honest state: reloc not passed, v4 has the unexplained 0.4-1 m offset → `indoor_mapping_slam` §18).
 **FIRST:** `ls -lt ~/pxlabs_docs/codex/inbox/` (WSL Claude + Codex both write there). Act on WSL requests.
 **12-23 RC7 DONE (all in reply `outbox/2026-12-23_reply_gcontrol_rc7_requests.md`):** R1 `record-status
 --fast` (0.44 s) · R6 answers · Stop bug (pid file deleted while bag still writing → `ros2_ws` `7519761`) ·

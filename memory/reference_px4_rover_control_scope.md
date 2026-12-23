@@ -1,11 +1,11 @@
 ---
 name: px4_rover_control_scope
-description: "Which RO_* params actually reach the actuators in which mode, traced in PX4 source: decel limits DO slew the manual stick AND the collision reflex, RO_SPEED_LIM does NOT apply in Manual, jerk is auto-only. Read before changing any RO_* value."
+description: "Which RO_* params actually reach the actuators in which mode, traced in PX4 source: decel limits DO slew the manual stick AND the collision reflex, RO_SPEED_LIM does NOT apply in Manual, jerk is auto-only. Read before changing any RO_* value. 12-24: position loss under armed AutoNav falls to LAND, which the rover module does not handle (may keep driving)."
 metadata: 
   node_type: memory
   type: reference
   originSessionId: 5a67ac2d-7ab0-4d9b-aa5a-4f8430b150c4
-  modified: 2026-09-18T17:18:36.692Z
+  modified: 2026-12-24T00:00:00.000Z
 ---
 
 # PX4 rover params — what each one actually reaches
@@ -63,6 +63,13 @@ alarms corrected 09-18.
 `position()` (POSCTL) interpolates it against `RO_SPEED_LIM`. ⇒ **In Manual, full stick commands the
 full 9000 ERPM ≈ 4.93 m/s, not the 0.7 the parameter advertises.** The RC arms into Manual, so this
 is the mode that is actually driven. ⚠️ Matters most in a corridor, where there is room to reach it.
+
+## 🔴 POSITION LOSS UNDER ARMED AUTONAV — PX4's FALLBACK IS WRONG FOR A ROVER (code-read 2026-12-24, ⚠️ UNTESTED)
+- AutoNav = `RoverSpeedRateSetpointType` (`velocity_enabled`, not `local_position_is_optional`) ⇒ library makes **strict local position** a mode requirement (`px4_ros2_cpp/src/components/mode.cpp:269-272`). Strict = valid AND `eph` < `COM_POS_FS_EPH` 5 m. Enforced ARMED for the WHOLE run.
+- `eph` > 5 m ⇒ `failsafe.cpp:699` → RTL → (needs strict too) → **Land** (relaxed pos only) → fully invalid → Descend.
+- `RoverDifferential.cpp` has **no Land/Descend case** (`default: break`). Flag change → `reset()` clears pos/speed/att/rate but **NOT `DifferentialActControl`** ⇒ last `_throttle_setpoint` held ⇒ **rover may KEEP DRIVING**. Only disarm calls `stopVehicle()`.
+- ⇒ PX4 never "waits". Operator requirement 12-24: **WAIT, or navigate on odom/VIO — never on a bad position.** WAIT = companion stops BEFORE eph 5 m (code, no param). Keep-going = operator choice (a) `EKF2_EV_CTRL` 4→9 (⛔ SHARED WITH DRONE) or (b) `local_position_is_optional` in `autonav_mode` (companion owns the stop).
+- ⏭ **wheels-UP test of the fallback = ARMING ⇒ explicit operator go.** Until then: no armed outdoor AutoNav without a hand on ch12. Doc: `autonav_reference.md` §10 (`ros2_ws` `13ff6a7`).
 
 ## Other scopes worth knowing
 

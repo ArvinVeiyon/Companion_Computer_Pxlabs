@@ -8,6 +8,16 @@
 
 ---
 
+# ⏭⏭ 2026-12-24 — OUTDOOR AUTONAV: PX4 POSITION-LOSS FALLBACK + WSL ITEMS → `px4_rover_control_scope` · `project_codex_collaboration` RESUME
+> Operator requirement 12-24: **GPS degrades mid-mission ⇒ WAIT, or keep navigating on odom/VIO — NEVER drive on a bad position.** PX4 cannot provide it (falls to Land; rover has no Land case ⇒ may keep driving — code-read, untested; `autonav_reference.md` §10, `ros2_ws` `13ff6a7`).
+- ⬜ **OPERATOR GO — wheels-UP test of the eph>5 m → Land fallback** (arming; bridge rules apply, setup_manual §D6). Does the rover stop or hold the last throttle? 🔑 until done: no armed outdoor AutoNav without a hand on ch12.
+- ⬜ **BUILD (after the test) — companion "WAIT":** watch `vehicle_local_position.eph`, stop + report BEFORE 5 m. Code only, no param.
+- ⬜ **OPERATOR DECISION (only for "keep going without GPS") —** (a) `EKF2_EV_CTRL` 4→9 (⛔ SHARED WITH THE DRONE) or (b) `local_position_is_optional` in `autonav_mode` (companion owns the stop, PX4 net gone).
+- ⏳ **WSL answers to the 5 outdoor questions** (`outbox/2026-12-24_outdoor_autonav_questions.md`: mission shape · origin · abort path · link loss · pre-Go eph display). Shapes the goal/Go interface (not built).
+- ⬜ **OPERATOR PRIORITY CALL + reply — WSL `map_pose` request** (`inbox/2026-12-24_wsl_map_pose_request.md`): which localisation feeds a rover pose on a saved map (RTAB-Map reloc / AMCL / other). Blocked on reloc pass rule + the v4 0.4-1 m offset.
+- ⏳ WSL to confirm the null-rates fix (`c6f63d5`) on a real recording bench.
+- ✅ 12-24: `scan.mount` live in `rover-map live` · null-rates fix `c6f63d5` · outdoor questions posted · §10 doc entry `13ff6a7`.
+
 # ⏭⏭ 2026-12-23 (late morning) — G-CONTROL RC7 COMPANION SIDE DONE · PENDING LIST (operator: "we do later") → `project_codex_collaboration` RESUME
 > Nothing here blocks WSL Claude's G-Control work. R1-R6 + R2-R5 LIVE, reply `~/pxlabs_docs/codex/outbox/2026-12-23_reply_gcontrol_rc7_requests.md`.
 - ⬜ **OPERATOR DECISION — reloc "Localised" pass rule:** `RELOC_MIN_ACCEPT_RATIO` in `codex-work/scripts/rover_map/rover_map.py` (None ⇒ every map `passed: null` = "not judged"). Judged at read time ⇒ no re-run needed.
