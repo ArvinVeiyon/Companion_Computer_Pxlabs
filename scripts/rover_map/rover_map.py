@@ -5,7 +5,8 @@
     /home/roz/bin/rover-map record-status [--fast] recording? size, minutes, per-topic rates
                                                    (--fast: no rates, topics/dead = null)
     /home/roz/bin/rover-map record-stop            stop it (idempotent)
-    /home/roz/bin/rover-map list                   maps on ROZ-NAV2
+    /home/roz/bin/rover-map list [--all]           G-Control's maps on ROZ-NAV2 (--all: every .db)
+    /home/roz/bin/rover-map map-get <map>          2D grid -> ~/map_export/<map>/<map>.png + .yaml
     /home/roz/bin/rover-map live                   NDJSON stream, 5 Hz: /odom pose + /scan_lidar, until killed
     /home/roz/bin/rover-map build-start <bag> <map>  offline map build of a recorded bag, in the background
     /home/roz/bin/rover-map build-status           stage, progress, eta, log tail
@@ -18,6 +19,7 @@ the recorder (ros2_ws/tools/field_record.sh --images) runs THERE, over the inter
 explicit confirmation -- G-Control asks before calling record-start.
 Exit: 0 done (see "ok") · 1 refused / failed · 2 usage · 3 ROZ-NAV2 unreachable.
 """
+import hashlib
 import json
 import os
 import re
@@ -47,6 +49,9 @@ MAPS = '~/rover_data/maps'
 BUILD = '~/ros2_ws/tools/lidar_map_build.sh'
 BUILD_RATE = 0.3                 # bag playback rate (setup_manual E2) => build ≈ 3.3 × drive time
 BUILD_OVERHEAD_S = 40            # 15 s rtabmap start + 10 s drain + save
+# Maps G-Control lists by default: one name per line; build-start appends, seeded with house_map_v4.
+REGISTRY_FILE = '/home/roz/rover_data/maps/.gcontrol_maps'
+EXPORT = os.path.expanduser('~/map_export')      # map-get output, on the COMPANION (G-Control scp's it)
 
 
 def out(code, **kw):
@@ -156,7 +161,7 @@ def build_report(b):
 
 def main(argv):
     if not argv:
-        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list | live | build-start <bag> <map> | build-status | build-stop')
+        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list [--all] | map-get <map> | live | build-start <bag> <map> | build-status | build-stop')
     cmd = argv[0]
     if cmd == 'record-start':
         if len(argv) != 2 or not LABEL.match(argv[1]):
@@ -234,7 +239,8 @@ def main(argv):
         # timestamped into .build.log so build-status can tell when playback began.
         # A background job of a non-interactive shell starts with SIGINT IGNORED, which bash can't
         # undo -> build-stop's INT would be a no-op before playback. env restores the default.
-        rc, s = nav2(f"M={MAPS}; rm -f $M/.build.pid $M/.build.stopped; : > $M/.build.log; "
+        rc, s = nav2(f"M={MAPS}; grep -qx {name} {REGISTRY_FILE} 2>/dev/null || echo {name} >> {REGISTRY_FILE}; "
+                     "rm -f $M/.build.pid $M/.build.stopped; : > $M/.build.log; "
                      f"printf '%s' '{meta}' > $M/.build.meta; "
                      "env --default-signal=INT setsid bash -c 'echo $$ > \"$0/.build.pid\"; exec \"$1\" \"$2\" \"$3\" \"$4\" "
                      "> >(while IFS= read -r l; do printf \"%s %s\\n\" \"$(date +%s)\" \"$l\"; done >> \"$0/.build.log\") 2>&1' "
@@ -278,16 +284,86 @@ def main(argv):
             out(3, ok=False, error='ROZ-NAV2 unreachable or link lost')
         sys.exit(0)
     if cmd == 'list':
-        _, s = nav2('for f in ~/rover_data/maps/*.db; do [ -e "$f" ] && '
-                    'echo "$(basename "$f" .db)|$(stat -c "%s|%Y" "$f")"; done')
+        if argv[1:] not in ([], ['--all']):
+            out(2, ok=False, error='list takes only --all')
+        show_all = argv[1:] == ['--all']
+        # Default = the REGISTRY only (maps build-start made, plus the seeded house_map_v4); the folder
+        # also holds ~25 experiment databases. A map still being built is left out.
+        b = build_state()
+        building = (b['meta'] or {}).get('map_name') if b['alive'] else None
+        _, s = nav2(f"cd {MAPS} && python3 - <<'PY'\n"
+                    "import glob, json, os, sqlite3\n"
+                    f"reg = set(open('{REGISTRY_FILE}').read().split()) if os.path.exists('{REGISTRY_FILE}') else set()\n"
+                    "for f in sorted(glob.glob('*.db')):\n"
+                    "    n = f[:-3]; st = os.stat(f)\n"
+                    "    try:\n"
+                    "        nodes = sqlite3.connect(f'file:{f}?mode=ro', uri=True).execute('select count(*) from Node').fetchone()[0]\n"
+                    "    except Exception:\n"
+                    "        nodes = None\n"
+                    "    print(json.dumps([n, st.st_size, int(st.st_mtime), n in reg, nodes]))\n"
+                    "PY")
         maps = []
         for line in s.splitlines():
-            if line.count('|') == 2:
-                name, size, mtime = line.split('|')
-                maps.append({'name': name, 'size_mb': round(int(size) / 1e6, 1),
-                             'modified_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(int(mtime))),
-                             'reloc_check': None})   # filled once reloc_check results are stored
+            try:
+                name, size, mtime, registered, nodes = json.loads(line)
+            except ValueError:
+                continue
+            if name == building or not (show_all or registered):
+                continue
+            maps.append({'name': name, 'size_mb': round(size / 1e6, 1), 'nodes': nodes,
+                         'registered': registered,
+                         'modified_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(mtime)),
+                         'reloc_check': None})   # filled once reloc_check results are stored
         out(0, ok=True, maps=maps)
+    if cmd == 'map-get':
+        if len(argv) != 2 or not LABEL.match(argv[1]):
+            out(2, ok=False, error='map-get needs one map name: 1-40 of [A-Za-z0-9_-]')
+        name = argv[1]
+        _, s = nav2(f'stat -c "%s|%Y" {MAPS}/{name}.db 2>/dev/null')
+        if s.strip().count('|') != 1:
+            out(1, ok=False, error=f'no map {name!r}')
+        db_size, db_mtime = (int(x) for x in s.strip().split('|'))
+        dest = os.path.join(EXPORT, name)
+        png, yml, metaf = (os.path.join(dest, f) for f in (f'{name}.png', f'{name}.yaml', 'meta.json'))
+        try:                                    # unchanged db + files on disk -> answer from the cache
+            meta = json.load(open(metaf))
+            if (meta['db_size'], meta['db_mtime']) == (db_size, db_mtime) and \
+                    os.path.exists(png) and os.path.exists(yml):
+                out(0, **meta['result'], cached=True)
+        except (OSError, ValueError, KeyError):
+            pass
+        if build_state()['alive']:
+            out(1, ok=False, error='a map build is running -- try again after it finishes')
+        tmp = f'/tmp/mapget_out_{name}'
+        script = open(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'map_export.py'))
+        try:
+            p = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', NAV2,
+                                'source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
+                                f'rm -rf {tmp}; python3 - $HOME/rover_data/maps/{name}.db {tmp}'],
+                               stdin=script, capture_output=True, text=True, timeout=180)
+        except subprocess.TimeoutExpired:
+            out(1, ok=False, error='export timed out after 180 s')
+        if p.returncode == 255:
+            out(3, ok=False, error='ROZ-NAV2 unreachable')
+        try:
+            r = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            out(1, ok=False, error='exporter gave no result', detail=p.stderr.strip().splitlines()[-5:])
+        if not r.get('ok'):
+            out(1, **r)
+        os.makedirs(dest, exist_ok=True)
+        c = subprocess.run(['scp', '-q', '-o', 'BatchMode=yes', f'{NAV2}:{r["png"]}', f'{NAV2}:{r["yaml"]}', dest],
+                           capture_output=True, text=True, timeout=60)
+        nav2(f'rm -rf {tmp}')
+        if c.returncode != 0:
+            out(1, ok=False, error='copy from ROZ-NAV2 failed', detail=c.stderr.strip().splitlines()[-3:])
+        if hashlib.sha256(open(png, 'rb').read()).hexdigest() != r['sha256']:
+            out(1, ok=False, error='PNG checksum mismatch after copy')
+        result = dict(ok=True, png=png, yaml=yml, sha256=r['sha256'], width=r['width'], height=r['height'],
+                      resolution=r['resolution'], origin=r['origin'], frame=r['frame'], cells=r['cells'])
+        with open(metaf, 'w') as f:
+            json.dump({'db_size': db_size, 'db_mtime': db_mtime, 'result': result}, f)
+        out(0, **result, cached=False)
     out(2, ok=False, error=f'unknown command {cmd!r}')
 
 
