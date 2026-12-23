@@ -51,6 +51,9 @@ BUILD_RATE = 0.3                 # bag playback rate (setup_manual E2) => build 
 BUILD_OVERHEAD_S = 40            # 15 s rtabmap start + 10 s drain + save
 # Maps G-Control lists by default: one name per line; build-start appends, seeded with house_map_v4.
 REGISTRY_FILE = '/home/roz/rover_data/maps/.gcontrol_maps'
+# reloc_check PASS criterion = minimum accepted/total over the test bag. OPERATOR'S CALL, not set:
+# while None, passed = null ("not judged") and G-Control never shows "Localised".
+RELOC_MIN_ACCEPT_RATIO = None
 EXPORT = os.path.expanduser('~/map_export')      # map-get output, on the COMPANION (G-Control scp's it)
 
 
@@ -97,6 +100,25 @@ def recorder_state():
     return {'dir': kv.get('dir') or None, 'pidfile': kv.get('pidfile') == '1', 'alive': kv.get('alive') == '1',
             'size_gb': round(int(kv['bytes']) / 1e9, 2) if kv.get('bytes', '').isdigit() else None,
             'minutes': minutes, 'free_gb': round(int(kv['free']) / 1e9, 1) if kv.get('free', '').isdigit() else None}
+
+
+def reloc_report(r, source):
+    """Maps-list reloc_check from <map>.reloc.json (tools/reloc_check.sh --save) and <map>.source.json
+    (the bag that built it). Judged HERE so the criterion can change without re-running."""
+    if not r:
+        return None
+    own = (r.get('test_bag') == source.get('bag')) if source and source.get('bag') else None
+    total, acc = r.get('total'), r.get('accepted')
+    if own:
+        passed = False                      # the map's own bag is not an honest test (§17-18)
+    elif RELOC_MIN_ACCEPT_RATIO is None or not total or acc is None:
+        passed = None
+    else:
+        passed = acc / total >= RELOC_MIN_ACCEPT_RATIO
+    return {'passed': passed, 'test_bag': r.get('test_bag'), 'accepted': acc, 'total': total,
+            'median_err_m': r.get('median_err_m'), 'checked_utc': r.get('checked_utc'),
+            'rejected': r.get('rejected'), 'mode': r.get('mode'), 'own_bag': own,
+            'criterion': None if RELOC_MIN_ACCEPT_RATIO is None else f'accepted/total >= {RELOC_MIN_ACCEPT_RATIO}'}
 
 
 def build_state():
@@ -241,7 +263,9 @@ def main(argv):
         # timestamped into .build.log so build-status can tell when playback began.
         # A background job of a non-interactive shell starts with SIGINT IGNORED, which bash can't
         # undo -> build-stop's INT would be a no-op before playback. env restores the default.
+        source = json.dumps({'bag': bag, 'built_utc': json.loads(meta)['started_utc']})
         rc, s = nav2(f"M={MAPS}; grep -qx {name} {REGISTRY_FILE} 2>/dev/null || echo {name} >> {REGISTRY_FILE}; "
+                     f"printf '%s' '{source}' > $M/{name}.source.json; "   # reloc_check: own bag = not honest
                      "rm -f $M/.build.pid $M/.build.stopped; : > $M/.build.log; "
                      f"printf '%s' '{meta}' > $M/.build.meta; "
                      "env --default-signal=INT setsid bash -c 'echo $$ > \"$0/.build.pid\"; exec \"$1\" \"$2\" \"$3\" \"$4\" "
@@ -302,12 +326,18 @@ def main(argv):
                     "        nodes = sqlite3.connect(f'file:{f}?mode=ro', uri=True).execute('select count(*) from Node').fetchone()[0]\n"
                     "    except Exception:\n"
                     "        nodes = None\n"
-                    "    print(json.dumps([n, st.st_size, int(st.st_mtime), n in reg, nodes]))\n"
+                    "    side = {}\n"
+                    "    for k in ('reloc', 'source'):\n"
+                    "        try:\n"
+                    "            side[k] = json.load(open(f'{n}.{k}.json'))\n"
+                    "        except Exception:\n"
+                    "            side[k] = None\n"
+                    "    print(json.dumps([n, st.st_size, int(st.st_mtime), n in reg, nodes, side]))\n"
                     "PY")
         maps = []
         for line in s.splitlines():
             try:
-                name, size, mtime, registered, nodes = json.loads(line)
+                name, size, mtime, registered, nodes, side = json.loads(line)
             except ValueError:
                 continue
             if name == building or not (show_all or registered):
@@ -315,7 +345,7 @@ def main(argv):
             maps.append({'name': name, 'size_mb': round(size / 1e6, 1), 'nodes': nodes,
                          'registered': registered,
                          'modified_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(mtime)),
-                         'reloc_check': None})   # filled once reloc_check results are stored
+                         'reloc_check': reloc_report(side['reloc'], side['source'])})
         out(0, ok=True, maps=maps)
     if cmd == 'map-get':
         if len(argv) != 2 or not LABEL.match(argv[1]):
