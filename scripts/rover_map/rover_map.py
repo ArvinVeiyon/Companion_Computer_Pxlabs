@@ -16,8 +16,10 @@
     /home/roz/bin/rover-map missions-get <map>     saved missions on that map (empty list if none)
     /home/roz/bin/rover-map missions-put <map>     replace them: missions JSON on stdin, written atomically
     /home/roz/bin/rover-map plan-preview <map>     path to a goal WITHOUT driving; {"goal":{x,y,yaw}} or {"place":id} on stdin
-    /home/roz/bin/rover-map goto <map>             drive to ONE goal (same stdin); a new goto replaces a running one
-    /home/roz/bin/rover-map mission-start <map>    {"mission":id} or {"steps":[{place|x,y,yaw?,wait_s}]} on stdin
+    /home/roz/bin/rover-map goto-load <map>        store + validate ONE goal (same stdin); NEVER drives, works disarmed
+    /home/roz/bin/rover-map mission-load <map>     {"mission":id} or {"steps":[{place|x,y,yaw?,wait_s}]}; NEVER drives
+    /home/roz/bin/rover-map nav-start              drive the loaded plan: needs PX4 armed AND in AutoNav AND position OK
+                                                   (while a goto runs: a new goto-load + nav-start re-targets, no stop)
     /home/roz/bin/rover-map nav-status             state, reason, goal, progress (poll <= 1 s: it is the keep-alive)
     /home/roz/bin/rover-map nav-cancel             end the job now (idempotent)
 
@@ -27,9 +29,10 @@ the recorder (ros2_ws/tools/field_record.sh --images) runs THERE, over the inter
 ⛔ Never commands the rover and never writes a parameter. Recording needs the operator's
 explicit confirmation -- G-Control asks before calling record-start.
 Exit: 0 done (see "ok") · 1 refused / failed · 2 usage · 3 ROZ-NAV2 unreachable.
-Navigation (goto / mission-start / nav-*): rover_nav_manager on ROZ-NAV2 (ros2_ws), reached through its
-file spool by nav_spool.py over SSH. ⛔ Moves the rover ONLY if PX4 is already in AutoNav AND the operator
-armed it; nav-status is the link keep-alive (no poll for 5 s => the rover holds).
+Navigation (plan-preview / goto-load / mission-load / nav-*): rover_nav_manager on ROZ-NAV2 (ros2_ws), reached through its
+file spool by nav_spool.py over SSH. START-SEQUENCE RULE (Vinoth 12-24): arming or entering AutoNav never
+drives -- only nav-start does, and only with PX4 already armed in AutoNav. nav-status is the link
+keep-alive (no poll for 5 s => the rover holds).
 """
 import hashlib
 import shlex
@@ -73,7 +76,7 @@ EXPORT = os.path.expanduser('~/map_export')      # map-get output, on the COMPAN
 PLACES_MAX = 500
 PLACES_MAX_BYTES = 256 * 1024
 # Missions (WSL 12-24): MAPS/<map>.missions.json, same store rules. A step names a place id of THAT map;
-# missions-put refuses ids not in <map>.places.json, so mission-start never meets a dangling place.
+# missions-put refuses ids not in <map>.places.json, so mission-load never meets a dangling place.
 MISSIONS_MAX = 200
 MISSION_STEPS_MAX = 100
 WAIT_MAX_S = 600
@@ -584,12 +587,18 @@ def main(argv):
                                              for m in doc['missions']], 'updated_utc': now}
         store_put(name, kind, doc)
         out(0, ok=True, map=name, count=len(doc[kind]), updated_utc=now)
-    if cmd in ('nav-status', 'nav-cancel'):
+    if cmd in ('nav-status', 'nav-cancel', 'nav-start'):
         if len(argv) != 1:
             out(2, ok=False, error=f'{cmd} takes no arguments')
-        r = nav(['status'] if cmd == 'nav-status' else ['cmd', json.dumps({'cmd': 'cancel'})])
+        if cmd == 'nav-start':
+            if recorder_state()['alive']:
+                out(1, ok=False, error='refused', reason='recording_running')
+            if build_state()['alive']:
+                out(1, ok=False, error='refused', reason='build_running')
+        body = {'nav-status': None, 'nav-cancel': {'cmd': 'cancel'}, 'nav-start': {'cmd': 'start'}}[cmd]
+        r = nav(['status'] if body is None else ['cmd', json.dumps(body)])
         out(0 if r.get('ok') else 1, **r)
-    if cmd in ('plan-preview', 'goto', 'mission-start'):
+    if cmd in ('plan-preview', 'goto-load', 'mission-load'):
         if len(argv) != 2 or not LABEL.match(argv[1]):
             out(2, ok=False, error=f'{cmd} needs one map name: 1-40 of [A-Za-z0-9_-]')
         name = argv[1]
@@ -612,8 +621,9 @@ def main(argv):
             out(1, ok=False, error='refused', reason='recording_running')
         if build_state()['alive']:
             out(1, ok=False, error='refused', reason='build_running')
-        if cmd == 'goto':
-            body = {'cmd': 'goto', 'goal': nav_goal(name, req, places)}
+        if cmd == 'goto-load':
+            g = nav_goal(name, req, places)
+            body = {'cmd': 'load', 'kind': 'goto', 'goal': g, 'plan_id': g['place']}
         else:
             mname = None
             if isinstance(req.get('mission'), str):
@@ -632,7 +642,8 @@ def main(argv):
                     out(2, ok=False, error='each step must be an object')
                 g = nav_goal(name, {'place': st['place']} if 'place' in st else {'goal': st}, places)
                 steps.append({**g, 'wait_s': st.get('wait_s', 0)})
-            body = {'cmd': 'mission', 'name': mname, 'steps': steps}
+            body = {'cmd': 'load', 'kind': 'mission', 'name': mname, 'steps': steps,
+                    'plan_id': req.get('mission') if isinstance(req.get('mission'), str) else None}
         r = nav(['cmd', json.dumps(body)])
         out(0 if r.get('ok') else 1, **r)
     out(2, ok=False, error=f'unknown command {cmd!r}')

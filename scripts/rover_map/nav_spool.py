@@ -20,9 +20,10 @@ if sys.argv[1] == 'status':
         done(4, {'ok': False, 'error': f'nav manager not running (status {age:.0f} s old)'})
     done(0, {'ok': True, **st})
 rid = uuid.uuid4().hex[:12]
+name = f'{time.time_ns()}_{rid}'     # sort order = arrival order (a cancel is never overtaken)
 timeout = float(sys.argv[3]) if len(sys.argv) > 3 else 10
-tmp = os.path.join(spool, 'cmd', f'.{rid}.tmp')
-open(tmp, 'w').write(sys.argv[2]); os.replace(tmp, os.path.join(spool, 'cmd', f'{rid}.json'))
+tmp = os.path.join(spool, 'cmd', f'.{name}.tmp')
+open(tmp, 'w').write(sys.argv[2]); os.replace(tmp, os.path.join(spool, 'cmd', f'{name}.json'))
 rep = os.path.join(spool, 'reply', f'{rid}.json')
 end = time.time() + timeout
 while time.time() < end:
@@ -30,7 +31,7 @@ while time.time() < end:
         r = json.load(open(rep)); os.unlink(rep); done(0, r)
     time.sleep(0.05)
 try:
-    os.unlink(os.path.join(spool, 'cmd', f'{rid}.json'))
+    os.unlink(os.path.join(spool, 'cmd', f'{name}.json'))
 except OSError:
     pass
 done(4, {'ok': False, 'error': f'no answer from nav manager in {timeout:g} s'})
