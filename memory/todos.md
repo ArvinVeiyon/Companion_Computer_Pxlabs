@@ -17,7 +17,7 @@
 - ✅ **REPLIED 12-24 (`outbox/2026-12-24_reply_map_pose.md`): "not yet; source = RTAB-Map reloc once `reloc_check` passes"** · ⬜ BUILD it after that — WSL `map_pose` request (`inbox/2026-12-24_wsl_map_pose_request.md`): which localisation feeds a rover pose on a saved map (RTAB-Map reloc / AMCL / other). Blocked on reloc pass rule + the v4 0.4-1 m offset.
 - ⏳ WSL to confirm the null-rates fix (`c6f63d5`) on a real recording bench.
 - ✅ **12-24 places A LIVE** — `rover-map places-get/put` (`codex-work` `049598d`), reply `outbox/2026-12-24_reply_places_mission_3d.md` (B mission interface + C 3D point cloud ANSWERED, ⬜ neither built: B waits operator rules + `map_pose`; C waits a real MOVING bag with images). Bench bags + maps deleted on operator request 12-24.
-- ⬜ **ASK OPERATOR — keep/delete ROZ-NAV2 bag `field/20261223_102407_map_20261223_1023`** (1.2 GB, images, 72 s).
+- ✅ 12-24 DELETED on operator request: bag `20261223_102407_map_20261223_1023` + stale `field/.recorder.dir` (pointed at deleted bench_2 ⇒ G-Control would prefill a missing bag). ROZ-NAV2 field/ now EMPTY, disk 39%.
 - ✅ 12-24: `scan.mount` live in `rover-map live` · null-rates fix `c6f63d5` · outdoor questions posted · §10 doc entry `13ff6a7`.
 
 # ⏭⏭ 2026-12-23 (late morning) — G-CONTROL RC7 COMPANION SIDE DONE · PENDING LIST (operator: "we do later") → `project_codex_collaboration` RESUME
