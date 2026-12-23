@@ -41,7 +41,7 @@ EXPECTED_HZ = {
 }
 LABEL = re.compile(r'^[A-Za-z0-9_-]{1,40}$')
 BAG_NAME = re.compile(r'^[A-Za-z0-9_-]{1,80}$')   # a folder name under FIELD, never a path
-TOPIC_LINE = re.compile(r'^\s*(OK|DEAD)\s+(\S+)\s+([\d.]+) Hz')
+TOPIC_LINE = re.compile(r'^\s*(OK|DEAD|UNKNOWN)\s+(\S+)\s+([\d.]+|-) +Hz')
 # Offline map build (ros2_ws/tools/lidar_map_build.sh) on ROZ-NAV2. Job files live in MAPS:
 # .build.pid (the script) · .build.meta (JSON) · .build.log (its stdout, each line "<unix_s> text")
 # · .build.stopped (build-stop was called). The rtabmap output itself goes to <map>.log.
@@ -72,8 +72,10 @@ def nav2(cmd, timeout=40):
 
 
 def topics(text):
-    t = {m.group(2): float(m.group(3)) for m in map(TOPIC_LINE.match, text.splitlines()) if m}
-    dead = sorted(k for k, v in t.items() if v <= 0.5)
+    # UNKNOWN (found late, no fair measurement) -> null and NOT in dead (WSL 12-23: false red rows)
+    t = {m.group(2): None if m.group(1) == 'UNKNOWN' else float(m.group(3))
+         for m in map(TOPIC_LINE.match, text.splitlines()) if m}
+    dead = sorted(k for k, v in t.items() if v is not None and v <= 0.5)
     return t, dead
 
 
