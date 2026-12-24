@@ -8,6 +8,8 @@
     /home/roz/bin/rover-map list [--all]           G-Control's maps on ROZ-NAV2 (--all: every .db)
     /home/roz/bin/rover-map map-get <map>          2D grid -> ~/map_export/<map>/<map>.png + .yaml
     /home/roz/bin/rover-map live                   NDJSON stream, 5 Hz: /odom pose + /scan_lidar, until killed
+    /home/roz/bin/rover-map loc-start <map>        find + show the rover on that saved map, WITHOUT AutoNav (`live` -> position)
+    /home/roz/bin/rover-map loc-stop | loc-status   end it (idempotent) | running, map, state, reason
     /home/roz/bin/rover-map build-start <bag> <map>  offline map build of a recorded bag, in the background
     /home/roz/bin/rover-map build-status           stage, progress, eta, log tail
     /home/roz/bin/rover-map build-stop             end playback early -> partial map is saved
@@ -438,9 +440,20 @@ def nav_preflight(name, need_places):
     return places
 
 
+def loc_job(args):
+    """Run loc_job.py on ROZ-NAV2 (fed over stdin, nothing deployed) -> (rc, its JSON)."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    rc, s = nav2('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; python3 - ' + ' '.join(args),
+                 timeout=60, stdin=open(os.path.join(here, 'loc_job.py')).read())
+    try:
+        return rc, json.loads(s.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        out(1, ok=False, error='no answer from loc_job', detail=s.strip().splitlines()[-3:])
+
+
 def main(argv):
     if not argv:
-        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list [--all] | map-get <map> | live | build-start <bag> <map> | build-status | build-stop | places-get|missions-get <map> | places-put|missions-put <map> < json')
+        out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list [--all] | map-get <map> | live | loc-start <map> | loc-stop | loc-status | build-start <bag> <map> | build-status | build-stop | places-get|missions-get <map> | places-put|missions-put <map> < json')
     cmd = argv[0]
     if cmd == 'record-start':
         if len(argv) != 2 or not LABEL.match(argv[1]):
@@ -450,6 +463,8 @@ def main(argv):
             out(1, ok=False, error='already recording', dir=st['dir'])
         if build_state()['alive']:
             out(1, ok=False, error='a map build is running (build-status / build-stop)')
+        if loc_job(['status'])[1].get('map'):
+            out(1, ok=False, error='the position display is running (loc-stop first)')
         rc, s = nav2(f'{RECORD} start {argv[1]} --images', timeout=60)
         t, dead = topics(s)
         st = recorder_state()
@@ -547,6 +562,30 @@ def main(argv):
         nav2(f'M={MAPS}; touch $M/.build.stopped; p=$(cat $M/.build.pid); '
              f'pkill -INT -P "$p" -f "bag play" || kill -INT -- "-$p"')
         out(0, ok=True, building=True, stopping=True, was_building=True, partial_map=b['play'])
+    if cmd in ('loc-start', 'loc-stop', 'loc-status'):
+        here = os.path.dirname(os.path.realpath(__file__))
+        args = []
+        if cmd == 'loc-start':
+            if len(argv) != 2 or not LABEL.match(argv[1]):
+                out(2, ok=False, error='loc-start needs one map name: 1-40 of [A-Za-z0-9_-]')
+            name, d = argv[1], os.path.join(EXPORT, argv[1])
+            try:                                # the image G-Control shows, and the map file it was made from
+                sha = hashlib.sha256(open(os.path.join(d, f'{name}.png'), 'rb').read()).hexdigest()
+                meta = json.load(open(os.path.join(d, 'meta.json')))
+                args = [name, sha, str(int(meta['db_size'])), str(int(meta['db_mtime']))]
+            except (OSError, ValueError, KeyError):
+                out(1, ok=False, error='refused', reason='map_not_exported', detail=f'run map-get {name} first')
+        elif len(argv) != 1:
+            out(2, ok=False, error=f'{cmd} takes no arguments')
+        rc, r = loc_job([cmd[4:]] + args)
+        if r.get('reason') == 'map_image_mismatch':     # only now, with nothing running: bring the image over
+            nav2(f'mkdir -p map_export/{name}')
+            c = subprocess.run(['scp', '-q', '-o', 'BatchMode=yes', f'{d}/{name}.yaml', f'{d}/{name}.png',
+                                f'{NAV2}:map_export/{name}/'], capture_output=True, text=True, timeout=60)
+            if c.returncode != 0:
+                out(1, ok=False, error='copying the map image to ROZ-NAV2 failed', detail=c.stderr.strip()[-200:])
+            rc, r = loc_job([cmd[4:]] + args)
+        out(rc, **r)
     if cmd == 'live':
         if len(argv) != 1:
             out(2, ok=False, error='live takes no arguments')
