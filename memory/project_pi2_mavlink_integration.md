@@ -39,6 +39,7 @@ later." ⏳ **Blocked on that list (WSL).** Nothing built.
 - **P3, migrate one command at a time, SSH kept in parallel:** same reply semantics, so G-Control can switch per command. Order: status first, then the nav commands, then bulk.
 
 ## Constraints (from rules already in memory)
+- 🔑 **Two links, don't mix them up (operator asked 12-24):** QGC ↔ FC = **MAVLink** (mavlink.router → WFB), unchanged. Companion / 2nd Pi ↔ FC = **DDS**. The 2nd Pi joins the MAVLink network QGC already uses, but only as a GCS-facing component; its FC data stays on DDS.
 - **WFB bandwidth** is shared with video ⇒ a byte budget per stream; bulk only on request, never streamed by default.
 - [[feedback_use_dds_not_mavlink]]: the agent talks to the **GCS**, never to the FC. No `REQUEST_MESSAGE` bursts or parameter traffic towards PX4 (that once tripped the `autonav_mode` watchdog). FC data on the 2nd Pi keeps coming over DDS.
 - [[mavlink_shell_session_exhaustion]]: no shell-over-MAVLink tricks.

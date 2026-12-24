@@ -70,7 +70,7 @@
 🔧 **PX4 PARAMS — READ THE FC, NEVER TRUST A SNAPSHOT.** ⛔⛔ **NEVER WRITE ONE WITHOUT AN EXPLICIT YES.** 🔴 **`RO_DECEL_LIM`=5 since 09-14, `RO_ACCEL_LIM`=−1**; they slew the MANUAL stick **and the collision reflex** ⇒ re-verify standoff after any decel change. ⚠️ `NAV_RCL_ACT`=1 ⇒ RC loss will NOT disarm. **→ `px4_rover_control_scope`** (ramp arithmetic, scope map, tooling rules)
 🔑 **BOOT-CLOCK TRAP (relay; companion boots before 11-15) — `/proc/uptime` BEFORE READING A DURATION OFF A TIMESTAMP;** a GAP in a log may be a clock STEP. → `this_machine`
 🔧 **10-29 SAFETY REVIEW (S1/S8/S5) ✅ DEPLOYED `ad95d70`.** ⏭ N6 kill-9 · N8 corridor gate · N9 standoff @0.35 → `todos.md` §2.
-**Numbered backlog → `todos.md`** (#23/#24 never used). 🔑 **never cite a number that doesn't exist.** ⛔ **`5. Antenna tracker HW` DROPPED 09-19 — do not resurrect.**
+**Numbered backlog → `todos.md`** (#23/#24 never used). 🔑 **never cite a number that doesn't exist.** ⛔ **#5 Antenna tracker HW DROPPED 09-19.**
 🔴 **NO Wi-Fi fallback — remote = WFB → relay:2222**; ⚠️ eth0 `ssh roz@10.10.10.10` UNTESTED → setup_manual §E5b. **[OUTDOOR] O1-O5:** 360 lidar (**D500** 12-20) · DroneCAN GPS · lidar SLAM · GPS Nav2 · safety. ⚠️ `align_mode:=HW` untested — kills the depth-glitch class, saves 71%/core.
 
 ## [FPV CAMERAS] → `docs/vision_streaming.md` (autonomy camera → setup_manual C2)
