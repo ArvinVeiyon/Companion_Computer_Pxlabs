@@ -73,9 +73,11 @@ BUILD_RATE = 0.3                 # bag playback rate (setup_manual E2) => build 
 BUILD_OVERHEAD_S = 40            # 15 s rtabmap start + 10 s drain + save
 # Maps G-Control lists by default: one name per line; build-start appends, seeded with house_map_v4.
 REGISTRY_FILE = '/home/roz/rover_data/maps/.gcontrol_maps'
-# reloc_check PASS criterion = minimum accepted/total over the test bag. OPERATOR'S CALL, not set:
-# while None, passed = null ("not judged") and G-Control never shows "Localised".
-RELOC_MIN_ACCEPT_RATIO = None
+# reloc_check PASS rule, the OPERATOR'S (Vinoth 2026-12-24): on visicp, EVERY relocalization bag has
+# accepted/total >= 0.95 AFTER the first fix, with >= 100 frames there. No fix = fail; the map's own bag
+# never counts. Results: tools/map_eval.sh -> tools/map_result.py -> <map>.reloc.json.
+RELOC_MIN_ACCEPT_RATIO = 0.95
+RELOC_MIN_FRAMES = 100
 EXPORT = os.path.expanduser('~/map_export')      # map-get output, on the COMPANION (G-Control scp's it)
 # Named places (WSL 12-24 request A): MAPS/<map>.places.json on ROZ-NAV2, next to the .db. Map frame of
 # the map-get YAML, metres / rad. sha256 = the map image G-Control placed them on, stored as given.
@@ -133,23 +135,36 @@ def recorder_state():
             'minutes': minutes, 'free_gb': round(int(kv['free']) / 1e9, 1) if kv.get('free', '').isdigit() else None}
 
 
-def reloc_report(r, source):
-    """Maps-list reloc_check from <map>.reloc.json (tools/reloc_check.sh --save) and <map>.source.json
-    (the bag that built it). Judged HERE so the criterion can change without re-running."""
+def reloc_report(r, source, db_size=None):
+    """Maps-list reloc_check from <map>.reloc.json and <map>.source.json (the bag that built it). Judged
+    HERE so the rule can change without re-running. passed: True / False / None = not judged (old result
+    format, or the map file changed since)."""
     if not r:
         return None
-    own = (r.get('test_bag') == source.get('bag')) if source and source.get('bag') else None
-    total, acc = r.get('total'), r.get('accepted')
-    if own:
-        passed = False                      # the map's own bag is not an honest test (§17-18)
-    elif RELOC_MIN_ACCEPT_RATIO is None or not total or acc is None:
-        passed = None
+    built = (source or {}).get('bag')
+    out = {'passed': None, 'test_bag': r.get('test_bag'), 'accepted': r.get('accepted'), 'total': r.get('total'),
+           'median_err_m': r.get('median_err_m'), 'checked_utc': r.get('checked_utc'), 'rejected': r.get('rejected'),
+           'mode': r.get('mode'), 'own_bag': (r.get('test_bag') == built) if built else None,
+           'criterion': f'each test bag: accepted/total >= {RELOC_MIN_ACCEPT_RATIO} after the first fix, '
+                        f'>= {RELOC_MIN_FRAMES} frames',
+           'operator_accepted_utc': r.get('operator_accepted_utc'), 'runs': []}
+    if not isinstance(r.get('runs'), list):
+        if out['own_bag']:
+            out['passed'] = False                # the map's own bag is not an honest test (§17-18)
+        return out
+    runs = [x for x in r['runs'] if x.get('test_bag') != built]
+    out['runs'] = runs
+    out['own_bag'] = bool(r['runs']) and not runs
+    out['accepted'] = sum(x.get('accepted') or 0 for x in runs)
+    out['total'] = sum(x.get('total') or 0 for x in runs)
+    out['test_bag'] = ', '.join(str(x.get('test_bag')) for x in runs) or None
+    if db_size is not None and r.get('db_size') != db_size:
+        out['stale'] = True                      # rebuilt since: says nothing about this file
     else:
-        passed = acc / total >= RELOC_MIN_ACCEPT_RATIO
-    return {'passed': passed, 'test_bag': r.get('test_bag'), 'accepted': acc, 'total': total,
-            'median_err_m': r.get('median_err_m'), 'checked_utc': r.get('checked_utc'),
-            'rejected': r.get('rejected'), 'mode': r.get('mode'), 'own_bag': own,
-            'criterion': None if RELOC_MIN_ACCEPT_RATIO is None else f'accepted/total >= {RELOC_MIN_ACCEPT_RATIO}'}
+        out['passed'] = r.get('mode') == 'visicp' and bool(runs) and all(
+            (x.get('total') or 0) >= RELOC_MIN_FRAMES and
+            (x.get('accepted') or 0) / x['total'] >= RELOC_MIN_ACCEPT_RATIO for x in runs)
+    return out
 
 
 def build_state():
@@ -585,7 +600,7 @@ def main(argv):
             maps.append({'name': name, 'size_mb': round(size / 1e6, 1), 'nodes': nodes,
                          'registered': registered,
                          'modified_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(mtime)),
-                         'reloc_check': reloc_report(side['reloc'], side['source'])})
+                         'reloc_check': reloc_report(side['reloc'], side['source'], size)})
         out(0, ok=True, maps=maps)
     if cmd == 'map-get':
         if len(argv) != 2 or not LABEL.match(argv[1]):
