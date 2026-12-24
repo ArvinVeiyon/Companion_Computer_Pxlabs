@@ -21,7 +21,8 @@
     /home/roz/bin/rover-map nav-start              drive the loaded plan: needs PX4 armed AND in AutoNav AND position OK
                                                    (while a goto runs: a new goto-load + nav-start re-targets, no stop)
     /home/roz/bin/rover-map nav-status             state, reason, goal, progress (poll <= 1 s: it is the keep-alive)
-    /home/roz/bin/rover-map nav-cancel             end the job now (idempotent)
+    /home/roz/bin/rover-map nav-stop               stop now, KEEP the job: nav-start continues it (idempotent)
+    /home/roz/bin/rover-map nav-cancel             end the job now and drop it (idempotent)
 
 Contract: ~/pxlabs_docs/codex/outbox/2026-12-23_rover_map_contract.md (written for WSL Claude).
 Runs on the COMPANION (G-Control's SSH target). Camera + D500 live on ROZ-NAV2 (10.10.10.11), so
@@ -587,7 +588,7 @@ def main(argv):
                                              for m in doc['missions']], 'updated_utc': now}
         store_put(name, kind, doc)
         out(0, ok=True, map=name, count=len(doc[kind]), updated_utc=now)
-    if cmd in ('nav-status', 'nav-cancel', 'nav-start'):
+    if cmd in ('nav-status', 'nav-stop', 'nav-cancel', 'nav-start'):
         if len(argv) != 1:
             out(2, ok=False, error=f'{cmd} takes no arguments')
         if cmd == 'nav-start':
@@ -595,7 +596,8 @@ def main(argv):
                 out(1, ok=False, error='refused', reason='recording_running')
             if build_state()['alive']:
                 out(1, ok=False, error='refused', reason='build_running')
-        body = {'nav-status': None, 'nav-cancel': {'cmd': 'cancel'}, 'nav-start': {'cmd': 'start'}}[cmd]
+        body = {'nav-status': None, 'nav-stop': {'cmd': 'stop'}, 'nav-cancel': {'cmd': 'cancel'},
+                'nav-start': {'cmd': 'start'}}[cmd]
         r = nav(['status'] if body is None else ['cmd', json.dumps(body)])
         out(0 if r.get('ok') else 1, **r)
     if cmd in ('plan-preview', 'goto-load', 'mission-load'):
