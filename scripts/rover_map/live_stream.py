@@ -3,14 +3,20 @@
 
 One NDJSON line per tick (5 Hz) on stdout until the reader goes away:
   {"t":unix_s,"pose":{"x","y","yaw","frame"}|null,"scan":{"angle_min","angle_inc","range_max",
-   "n","r_mm_b64","mount"?}|null,"rec":bool}
+   "n","r_mm_b64","mount"?}|null,"rec":bool,"position":{...}|null}
 scan = /scan_lidar (D500, 360°), pose = /odom. Either is null when older than STALE_S.
 mount = {"x","y","yaw"} base_link -> scan frame (m, rad; +x fwd, +y left, yaw CCW) from /tf_static, read
 once per stream; absent until the TF is seen. Beam angles stay in the scan frame — rotate by mount.yaw.
 r_mm_b64 = uint16 LE millimetres, beams downsampled by MIN over each group (an obstacle is never
 thinned away); 0 = no return. Display only — subscribes, never publishes.
+position = where the rover is on the selected saved map, as judged by rover_nav_manager (position.py: states finding /
+valid / estimated / invalid; contract outbox/2026-12-25_reply_position_contract_v1.md). null = no manager running.
+Read from its status file; asking does NOT touch the keep-alive, so watching never keeps a drive going.
+Its x/y/yaw (and `pose`) are moved by wheel odometry to the moment of the scan in the same line, so the points stay on the
+walls in a turn: draw the scan at position.x/y/yaw + mount.
 """
 import base64
+import collections
 import json
 import math
 import os
@@ -29,6 +35,7 @@ from tf2_msgs.msg import TFMessage
 HZ = 5.0
 MAX_BEAMS = 360
 STALE_S = 1.0
+STATUS = os.path.join(os.path.expanduser(os.environ.get('NAV_SPOOL', '~/.nav_manager')), 'status.json')
 PIDF = os.path.expanduser('~/rover_data/field/.recorder.pid')
 
 
@@ -38,6 +45,43 @@ def recording():
         return True
     except (OSError, ValueError):
         return False
+
+
+def position():
+    """The manager's position line, or None if it is not running (its file is rewritten twice a second)."""
+    try:
+        if not -0.5 <= time.time() - os.stat(STATUS).st_mtime <= STALE_S + 0.5:
+            return None
+        return json.load(open(STATUS)).get('position')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def se2(m):
+    q, p = m.pose.pose.orientation, m.pose.pose.position
+    return p.x, p.y, math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+
+
+def odom_near(hist, stamp):
+    """/odom message nearest to a header stamp [s], or None if none is within 0.1 s."""
+    best = min(hist, key=lambda h: abs(h[0] - stamp), default=None)
+    return best[1] if best and abs(best[0] - stamp) <= 0.1 else None
+
+
+def carry(pos, odom):
+    """position line moved from its own wheel pose pos['odom'] to `odom` (x, y, yaw)."""
+    if not pos or pos.get('x') is None:
+        return pos
+    if not pos.get('odom') or odom is None:         # a pose from another moment than the scan is not shown
+        return {**pos, 'state': 'invalid', 'x': None, 'y': None, 'yaw': None, 'lat': None, 'lon': None,
+                'drive_valid': False, 'reason': 'not_synchronised'}
+    ox, oy, oa = pos['odom']
+    dx, dy = odom[0] - ox, odom[1] - oy
+    t = pos['yaw'] - oa                       # map <- odom rotation
+    yaw = pos['yaw'] + odom[2] - oa
+    return {**pos, 'x': round(pos['x'] + math.cos(t) * dx - math.sin(t) * dy, 3),
+            'y': round(pos['y'] + math.sin(t) * dx + math.cos(t) * dy, 3),
+            'yaw': round(math.atan2(math.sin(yaw), math.cos(yaw)), 4)}
 
 
 def pack_scan(m):
@@ -68,8 +112,12 @@ def main():
     last = {'scan': (0.0, None), 'odom': (0.0, None)}
     node.create_subscription(LaserScan, '/scan_lidar',
                              lambda m: last.__setitem__('scan', (time.time(), m)), qos_profile_sensor_data)
-    node.create_subscription(Odometry, '/odom',
-                             lambda m: last.__setitem__('odom', (time.time(), m)), qos_profile_sensor_data)
+    hist = collections.deque(maxlen=60)     # (stamp, /odom), about 1 s
+
+    def on_odom(m):
+        last['odom'] = (time.time(), m)
+        hist.append((m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, m))
+    node.create_subscription(Odometry, '/odom', on_odom, qos_profile_sensor_data)
     # /tf_static only (latched): a TransformListener would also take the full-rate /tf
     buf = tf2_ros.Buffer()
     node.create_subscription(TFMessage, '/tf_static',
@@ -87,21 +135,27 @@ def main():
             nxt = now + 1.0 / HZ
         if now - rec_t >= 1.0:
             rec, rec_t = recording(), now
-        line = {'t': round(now, 3), 'pose': None, 'scan': None, 'rec': rec}
+        line = {'t': round(now, 3), 'pose': None, 'scan': None, 'rec': rec, 'position': position()}
         ts, o = last['odom']
+        sts, s = last['scan']
+        at = None                           # the wheel pose at the scan's moment (without a scan: now)
         if o is not None and now - ts <= STALE_S:
-            q = o.pose.pose.orientation
-            line['pose'] = {'x': round(o.pose.pose.position.x, 3), 'y': round(o.pose.pose.position.y, 3),
-                            'yaw': round(math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)), 4),
-                            'frame': o.header.frame_id or 'odom'}
-        ts, s = last['scan']
-        if s is not None and now - ts <= STALE_S:
+            at = o
+            if s is not None and now - sts <= STALE_S:
+                at = odom_near(hist, s.header.stamp.sec + s.header.stamp.nanosec * 1e-9)
+        if at is not None:
+            x, y, yaw = se2(at)
+            line['pose'] = {'x': round(x, 3), 'y': round(y, 3), 'yaw': round(yaw, 4), 'frame': at.header.frame_id or 'odom'}
+        line['position'] = carry(line['position'], at and se2(at))
+        if s is not None and now - sts <= STALE_S:
             line['scan'] = pack_scan(s)
             if mount is None or mount[0] != s.header.frame_id:
                 m = lookup_mount(buf, s.header.frame_id)
                 mount = (s.header.frame_id, m) if m else None
             if mount:
                 line['scan']['mount'] = mount[1]
+        if line['position']:
+            line['position'] = {k: v for k, v in line['position'].items() if k != 'odom'}
         try:
             sys.stdout.write(json.dumps(line, separators=(',', ':')) + '\n')
             sys.stdout.flush()
