@@ -15,6 +15,7 @@ traps; the reasoning lives here. Related: [[project_vesc_can_flashing]], [[rover
 `codex-work/rc_configuration.md` §6, `codex-work/archive/px4_vesc_dronecan_implementation.md`.
 
 ## 🔴🔴 OPEN FAULT 2026-10-24 — `esc_status` IS SILENT, AND IT IS THE *TELEMETRY* DIRECTION ONLY
+> 🆕 **2026-12-24 ~10:45: `/fmu/out/esc_status` measured FLOWING at 25.8 Hz** (direct rclpy subscriber, 6 s, rover idle/disarmed) — the silence was NOT present today. Cause of the 10-24 silence still unknown; re-measure before relying on it (`tools/autonav_stop_test.py` warns when it goes silent).
 
 **0 messages in 30 s** on `/fmu/out/esc_status` while `/fmu/out/vehicle_status_v1` flowed normally
 in the same process, same QoS. ⛔ **I first called this "the FC↔ESC CAN path is down" and THAT WAS
