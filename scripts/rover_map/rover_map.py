@@ -19,8 +19,12 @@
     /home/roz/bin/rover-map goto-load <map>        store + validate ONE goal (same stdin); NEVER drives, works disarmed
     /home/roz/bin/rover-map mission-load <map>     {"mission":id} or {"steps":[{place|x,y,yaw?,wait_s}]}; NEVER drives
     /home/roz/bin/rover-map nav-start              drive the loaded plan: needs PX4 armed AND in AutoNav AND position OK
+                                                   optional stdin {"plan_id","stop_seq"} from nav-status = START GUARD
+                                                   (refused stale_start / plan_changed if a stop or a new plan came since)
                                                    (while a goto runs: a new goto-load + nav-start re-targets, no stop)
     /home/roz/bin/rover-map nav-status             state, reason, goal, progress (poll <= 1 s: it is the keep-alive)
+    /home/roz/bin/rover-map nav-watch              keep-alive stream: one heartbeat line on stdin -> one nav-status JSON line
+                                                   (backlog drained); no line for 2 s / EOF -> ends (then link_lost at 5 s)
     /home/roz/bin/rover-map nav-stop               stop now, KEEP the job: nav-start continues it (idempotent)
     /home/roz/bin/rover-map nav-cancel             end the job now and drop it (idempotent)
 
@@ -40,6 +44,7 @@ import shlex
 import json
 import os
 import re
+import select
 import signal
 import subprocess
 import sys
@@ -307,6 +312,80 @@ def nav(args, timeout=20):
     if rc == 4:
         out(1, **r)
     return r
+
+
+# nav-watch (WSL 12-24): ONE session replaces a nav-status process per heartbeat. Runs on ROZ-NAV2 via
+# `python3 -c`, so our stdin (G-Control's heartbeat lines) flows straight to it. Each heartbeat (a backlog is
+# drained, so a dead G-Control cannot keep the rover alive) = touch keepalive + one status line, same JSON as
+# nav-status. No line for 2 s, or EOF => exit, and the manager's 5 s link_lost hold follows. Raw fd reads, no
+# buffered readline: select() cannot see lines already sitting in a Python buffer.
+WATCH_PY = r'''
+import json, os, select, sys, time
+spool = os.path.expanduser(os.environ.get('NAV_SPOOL', '~/.nav_manager'))
+fd = sys.stdin.fileno()
+def emit(o):
+    sys.stdout.write(json.dumps(o, separators=(',', ':')) + '\n'); sys.stdout.flush()
+while True:
+    if not select.select([fd], [], [], 2.0)[0]:
+        break
+    data = os.read(fd, 65536)
+    if not data:
+        break
+    eof = False
+    while select.select([fd], [], [], 0)[0]:
+        more = os.read(fd, 65536)
+        if not more:
+            eof = True                  # answer the heartbeats already here, then stop
+            break
+        data += more
+    if b'\n' not in data:
+        if eof:
+            break
+        continue
+    try:
+        os.utime(os.path.join(spool, 'keepalive'))
+        st = json.load(open(os.path.join(spool, 'status.json')))
+        age = time.time() - st.get('stamp_utc', 0)
+        emit({'ok': True, **st} if age <= 3 else
+             {'ok': False, 'error': 'nav manager not running (status %.0f s old)' % age})
+    except (OSError, ValueError):
+        emit({'ok': False, 'error': 'nav manager not running (no spool/status)'})
+    if eof:
+        break
+'''
+
+
+def start_guard():
+    """nav-start's optional stdin: {"plan_id": str, "stop_seq": int} (Codex R14-1, WSL 12-24). No stdin, empty
+    or {} = unguarded (old clients). A client that never closes stdin must not hang us: read until EOF, at most
+    1 s, at most 4 KB."""
+    if sys.stdin is None or sys.stdin.isatty():
+        return {}
+    fd, buf, end = sys.stdin.fileno(), b'', time.monotonic() + 1.0
+    while len(buf) <= 4096:
+        left = end - time.monotonic()
+        if left <= 0 or not select.select([fd], [], [], left)[0]:
+            break
+        chunk = os.read(fd, 4097 - len(buf))
+        if not chunk:
+            break
+        buf += chunk
+    if len(buf) > 4096:
+        out(2, ok=False, error='nav-start stdin > 4 KB')
+    if not buf.strip():
+        return {}
+    try:
+        g = json.loads(buf)
+    except ValueError as e:
+        out(2, ok=False, error=f'nav-start stdin is not JSON: {e}')
+    if not isinstance(g, dict) or set(g) - {'plan_id', 'stop_seq'}:
+        out(2, ok=False, error='nav-start stdin: a JSON object with only plan_id and/or stop_seq')
+    pid, seq = g.get('plan_id'), g.get('stop_seq')
+    if not (pid is None or (isinstance(pid, str) and 1 <= len(pid) <= 64)):
+        out(2, ok=False, error='plan_id must be a string of 1-64 chars')
+    if not (seq is None or (isinstance(seq, int) and not isinstance(seq, bool))):
+        out(2, ok=False, error='stop_seq must be an integer')
+    return {k: v for k, v in g.items() if v is not None}
 
 
 def nav_goal(name, req, places):
@@ -588,16 +667,27 @@ def main(argv):
                                              for m in doc['missions']], 'updated_utc': now}
         store_put(name, kind, doc)
         out(0, ok=True, map=name, count=len(doc[kind]), updated_utc=now)
+    if cmd == 'nav-watch':
+        if len(argv) != 1:
+            out(2, ok=False, error='nav-watch takes no arguments')
+        sys.stdout.flush()
+        if os.environ.get('ROVER_MAP_NAV_LOCAL') == '1':
+            os.execvp('python3', ['python3', '-c', WATCH_PY])
+        os.execvp('ssh', ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'ServerAliveInterval=2',
+                          '-o', 'ServerAliveCountMax=2', NAV2, 'python3 -c ' + shlex.quote(WATCH_PY)])
     if cmd in ('nav-status', 'nav-stop', 'nav-cancel', 'nav-start'):
         if len(argv) != 1:
             out(2, ok=False, error=f'{cmd} takes no arguments')
         if cmd == 'nav-start':
+            guard = start_guard()                   # FIRST: the ssh calls below would swallow our stdin
             if recorder_state()['alive']:
                 out(1, ok=False, error='refused', reason='recording_running')
             if build_state()['alive']:
                 out(1, ok=False, error='refused', reason='build_running')
         body = {'nav-status': None, 'nav-stop': {'cmd': 'stop'}, 'nav-cancel': {'cmd': 'cancel'},
                 'nav-start': {'cmd': 'start'}}[cmd]
+        if cmd == 'nav-start':
+            body = {**body, **guard}
         r = nav(['status'] if body is None else ['cmd', json.dumps(body)])
         out(0 if r.get('ok') else 1, **r)
     if cmd in ('plan-preview', 'goto-load', 'mission-load'):
@@ -625,7 +715,8 @@ def main(argv):
             out(1, ok=False, error='refused', reason='build_running')
         if cmd == 'goto-load':
             g = nav_goal(name, req, places)
-            body = {'cmd': 'load', 'kind': 'goto', 'goal': g, 'plan_id': g['place']}
+            # plan_id UNIQUE per load (START GUARD: re-loading the same place/mission must not look unchanged)
+            body = {'cmd': 'load', 'kind': 'goto', 'goal': g, 'plan_id': f'{g["place"] or "goal"}-{os.urandom(4).hex()}'}
         else:
             mname = None
             if isinstance(req.get('mission'), str):
@@ -645,7 +736,7 @@ def main(argv):
                 g = nav_goal(name, {'place': st['place']} if 'place' in st else {'goal': st}, places)
                 steps.append({**g, 'wait_s': st.get('wait_s', 0)})
             body = {'cmd': 'load', 'kind': 'mission', 'name': mname, 'steps': steps,
-                    'plan_id': req.get('mission') if isinstance(req.get('mission'), str) else None}
+                    'plan_id': f'{req["mission"] if isinstance(req.get("mission"), str) else "steps"}-{os.urandom(4).hex()}'}
         r = nav(['cmd', json.dumps(body)])
         out(0 if r.get('ok') else 1, **r)
     out(2, ok=False, error=f'unknown command {cmd!r}')
