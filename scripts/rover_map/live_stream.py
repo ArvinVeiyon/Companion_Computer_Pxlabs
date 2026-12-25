@@ -138,6 +138,14 @@ def carry(pos, odom, reset_t=-math.inf):
             'yaw': round(math.atan2(math.sin(yaw), math.cos(yaw)), 4)}
 
 
+def agreed(pos, odom, reset_t=-math.inf):
+    """(loc, position) of one line. Tied again at the end: carry() may hide the position after loc was judged, as in the
+    first seconds of a stream, before any wheel pose has arrived (`not_synchronised`)."""
+    loc = loc_line(pos)
+    pos = hide_unsettled(carry(pos, odom, reset_t), loc)
+    return tie(loc, pos), pos
+
+
 def pack_scan(m):
     step = max(1, math.ceil(len(m.ranges) / MAX_BEAMS))
     mm = []
@@ -207,8 +215,7 @@ def main():
         if at is not None:
             x, y, yaw = se2(at)
             line['pose'] = {'x': round(x, 3), 'y': round(y, 3), 'yaw': round(yaw, 4), 'frame': at.header.frame_id or 'odom'}
-        line['loc'] = loc_line(line['position'])
-        line['position'] = hide_unsettled(carry(line['position'], at and se2(at), wheels['reset_t']), line['loc'])
+        line['loc'], line['position'] = agreed(line['position'], at and se2(at), wheels['reset_t'])
         if s is not None and now - sts <= STALE_S:
             line['scan'] = pack_scan(s)
             if mount is None or mount[0] != s.header.frame_id:

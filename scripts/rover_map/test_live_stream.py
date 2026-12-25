@@ -39,3 +39,15 @@ def test_words_from_before_a_reboot_are_not_used(tmp_path):
         json.dump({**LOC, 't': time.time(), 'boot': boot}, open(L.AUTO, 'w'))
         r = L.loc_line(POS)
         assert r['auto'] is auto and r['phase'] == 'valid' and set(r) == set(L.LOC_KEYS)
+
+
+def test_position_hidden_for_want_of_wheels_is_not_called_valid(tmp_path):
+    L.AUTO = str(tmp_path / 'auto.json')
+    json.dump({**LOC, 't': time.time(), 'boot': L.boot()}, open(L.AUTO, 'w'))
+    raw = {**POS, 'odom': [0.0, 0.0, 0.0], 'stamp': 10.0}
+    loc, pos = L.agreed(raw, None)
+    assert (loc['phase'], loc['reason'], pos['state'], pos['x']) == ('lost', 'not_synchronised', 'invalid', None)
+    loc, pos = L.agreed(raw, (0.5, 0.0, 0.0))
+    assert (loc['phase'], pos['state'], pos['x']) == ('valid', 'valid', 1.5)
+    loc, pos = L.agreed(None, (0.5, 0.0, 0.0))
+    assert loc['phase'] == 'searching' and pos is None
