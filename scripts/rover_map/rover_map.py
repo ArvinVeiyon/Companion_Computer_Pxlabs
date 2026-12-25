@@ -13,6 +13,7 @@
     /home/roz/bin/rover-map loc-start <map>        find + show the rover on that saved map, WITHOUT AutoNav (`live` -> position)
     /home/roz/bin/rover-map loc-stop | loc-status   off until the next boot (idempotent) | running, map, state, reason, phase
                                                    (it starts by itself: ros2_ws/tools/loc_auto.py on ROZ-NAV2)
+    /home/roz/bin/rover-map loc-here <map> <x> <y> <yaw>   the operator says where the rover stands (within ~30 cm, 20 deg)
     /home/roz/bin/rover-map map-create <bag> <map>  recording -> cleaned map, by itself (also: retry a failed one)
     /home/roz/bin/rover-map map-create-status [<map>] | map-create-stop     (ros2_ws/tools/map_job.py on ROZ-NAV2)
     /home/roz/bin/rover-map build-start <bag> <map>  offline map build of a recorded bag, in the background
@@ -626,7 +627,7 @@ def main(argv):
         nav2(f'M={MAPS}; touch $M/.build.stopped; p=$(cat $M/.build.pid); '
              f'pkill -INT -P "$p" -f "bag play" || kill -INT -- "-$p"')
         out(0, ok=True, building=True, stopping=True, was_building=True, partial_map=b['play'])
-    if cmd in ('loc-start', 'loc-stop', 'loc-status'):
+    if cmd in ('loc-start', 'loc-stop', 'loc-status', 'loc-here'):
         here = os.path.dirname(os.path.realpath(__file__))
         args = []
         if cmd == 'loc-start':
@@ -639,6 +640,13 @@ def main(argv):
                 args = [name, sha, str(int(meta['db_size'])), str(int(meta['db_mtime']))]
             except (OSError, ValueError, KeyError):
                 out(1, ok=False, error='refused', reason='map_not_exported', detail=f'run map-get {name} first')
+        elif cmd == 'loc-here':
+            try:
+                args = [argv[1], *(repr(float(v)) for v in argv[2:5])]
+            except (IndexError, ValueError):
+                args = []
+            if len(argv) != 5 or len(args) != 4 or not LABEL.match(argv[1]):
+                out(2, ok=False, error='loc-here needs <map> <x> <y> <yaw> in map metres and radians')
         elif len(argv) != 1:
             out(2, ok=False, error=f'{cmd} takes no arguments')
         rc, r = loc_job([cmd[4:]] + args)
