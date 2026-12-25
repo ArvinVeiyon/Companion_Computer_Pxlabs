@@ -366,10 +366,13 @@ def nav(args, timeout=20):
 # drained, so a dead G-Control cannot keep the rover alive) = touch keepalive + one status line, same JSON as
 # nav-status. No line for 2 s, or EOF => exit, and the manager's 5 s link_lost hold follows. Raw fd reads, no
 # buffered readline: select() cannot see lines already sitting in a Python buffer.
+# Beat '<hb>:<ack>' (WSL 12-25): ack = the newest answer G-Control has received on this connection. The keep-alive is renewed
+# only if that answer left here less than ACK_S ago: a beat held up on the link proves nothing about now. '<hb>' alone renews
+# as before (until G-Control has changed over); '<hb>:' is answered and renews nothing.
 WATCH_PY = r'''
-import json, os, select, sys, time
+import json, os, re, select, sys, time
 spool = os.path.expanduser(os.environ.get('NAV_SPOOL', '~/.nav_manager'))
-fd, tail = sys.stdin.fileno(), b''
+fd, tail, sent = sys.stdin.fileno(), b'', {}
 def emit(o):
     sys.stdout.write(json.dumps(o, separators=(',', ':')) + '\n'); sys.stdout.flush()
 while True:
@@ -393,15 +396,25 @@ while True:
         continue
     # the newest complete beat line, given back so that a late status cannot pass as a fresh one (WSL 12-25)
     beat = data[:data.rfind(b'\n')].split(b'\n')[-1]
-    hb = ''.join(c for c in beat.decode('ascii', 'ignore') if c.isdigit())[:12]
+    beat = beat.decode('ascii', 'replace').strip()
+    num, colon, ack = beat.partition(':')
+    hb = ''.join(c for c in num if c in '0123456789')[:12]
+    fresh = not colon or (re.fullmatch('[0-9]{1,12}:[0-9]{1,12}', beat) is not None
+                          and time.monotonic() - sent.get(ack, -1e9) < 3.0)
     try:
-        os.utime(os.path.join(spool, 'keepalive'))
+        if fresh:
+            os.utime(os.path.join(spool, 'keepalive'))
         st = json.load(open(os.path.join(spool, 'status.json')))
         age = time.time() - st.get('stamp_utc', 0)
         emit({'ok': True, **st, 'age_s': round(max(0.0, age), 2), 'hb': hb} if age <= 3 else
              {'ok': False, 'error': 'nav manager not running (status %.0f s old)' % age, 'hb': hb})
     except (OSError, ValueError):
         emit({'ok': False, 'error': 'nav manager not running (no spool/status)', 'hb': hb})
+    if hb:
+        sent.pop(hb, None)
+        sent[hb] = time.monotonic()
+        while len(sent) > 50:
+            del sent[next(iter(sent))]
     if eof:
         break
 '''
