@@ -16,6 +16,8 @@
     /home/roz/bin/rover-map loc-here <map> <x> <y> <yaw>   the operator says where the rover stands (within ~30 cm, 20 deg)
     /home/roz/bin/rover-map map-create <bag> <map>  recording -> cleaned map, by itself (also: retry a failed one)
     /home/roz/bin/rover-map map-create-status [<map>] | map-create-stop     (ros2_ws/tools/map_job.py on ROZ-NAV2)
+    /home/roz/bin/rover-map zones-get <map> | zones-put <map>   no-go zones: JSON on stdin (ros2_ws/tools/map_zones.py)
+    /home/roz/bin/rover-map map-accept <map>       the operator's yes, {"sha256"} on stdin; only for a map that is `ready`
     /home/roz/bin/rover-map build-start <bag> <map>  offline map build of a recorded bag, in the background
     /home/roz/bin/rover-map build-status           stage, progress, eta, log tail
     /home/roz/bin/rover-map build-stop             end playback early -> partial map is saved
@@ -27,7 +29,7 @@
     /home/roz/bin/rover-map goto-load <map>        store + validate ONE goal (same stdin); NEVER drives, works disarmed
     /home/roz/bin/rover-map mission-load <map>     {"mission":id} or {"steps":[{place|x,y,yaw?,wait_s}]}; NEVER drives
     /home/roz/bin/rover-map nav-start              drive the loaded plan: needs PX4 armed AND in AutoNav AND position OK
-                                                   optional stdin {"plan_id","stop_seq"} from nav-status = START GUARD
+                                                   optional stdin {"plan_id","stop_seq","epoch","sha256"} = START GUARD
                                                    (refused stale_start / plan_changed if a stop or a new plan came since)
                                                    (while a goto runs: a new goto-load + nav-start re-targets, no stop)
     /home/roz/bin/rover-map nav-status             state, reason, goal, progress (poll <= 1 s: it is the keep-alive)
@@ -237,14 +239,14 @@ def build_report(b):
                 result=result or refused, log_tail=texts[-8:])
 
 
-def map_job(*args, timeout=60):
-    """ros2_ws/tools/map_job.py on ROZ-NAV2 -> (exit code, its JSON line)."""
+def map_job(*args, timeout=60, stdin=None, tool='map_job'):
+    """ros2_ws/tools/map_job.py (or map_zones.py) on ROZ-NAV2 -> (exit code, its JSON line)."""
     rc, s = nav2('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
-                 'python3 ~/ros2_ws/tools/map_job.py ' + ' '.join(map(shlex.quote, args)), timeout=timeout)
+                 f'python3 ~/ros2_ws/tools/{tool}.py ' + ' '.join(map(shlex.quote, args)), timeout=timeout, stdin=stdin)
     for line in reversed(s.splitlines()):
         if line.startswith('{'):
             return rc, json.loads(line)
-    out(1, ok=False, error='map_job gave no answer', detail=s.strip().splitlines()[-4:])
+    out(1, ok=False, error=f'{tool} gave no answer', detail=s.strip().splitlines()[-4:])
 
 
 def purpose_of(bag_dir):
@@ -566,6 +568,15 @@ def main(argv):
         if len(argv) not in n or not all(BAG_NAME.match(a) for a in argv[1:]):
             out(2, ok=False, error='map-create <bag> <map> | map-create-status [<map>] | map-create-stop')
         rc, r = map_job({'map-create': 'start', 'map-create-status': 'status', 'map-create-stop': 'stop'}[cmd], *argv[1:])
+        out(rc, **r)
+    if cmd in ('zones-get', 'zones-put', 'map-accept'):
+        if len(argv) != 2 or not LABEL.match(argv[1]):
+            out(2, ok=False, error=f'{cmd} needs one map name: 1-40 of [A-Za-z0-9_-]')
+        text = None if cmd == 'zones-get' else sys.stdin.read(PLACES_MAX_BYTES + 1)
+        if text and len(text) > PLACES_MAX_BYTES:
+            out(2, ok=False, error='refused', reason='bad_request', detail=f'more than {PLACES_MAX_BYTES} bytes')
+        rc, r = map_job('accept', argv[1], stdin=text) if cmd == 'map-accept' else \
+            map_job(cmd[6:], argv[1], stdin=text, tool='map_zones')
         out(rc, **r)
     if cmd == 'build-start':
         if len(argv) != 3 or not BAG_NAME.match(argv[1]) or not LABEL.match(argv[2]):
