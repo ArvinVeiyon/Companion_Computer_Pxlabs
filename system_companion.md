@@ -236,7 +236,7 @@ UXRCE_DDS_CFG  = 103      # uXRCE-DDS → TELEM3
 | `ros2_external_node_reg.service` | External ROS2 node registration — **DISABLED** (verified 2026-07-26) |
 | `tfmini.service` | TFmini lidar ROS2 node — **DISABLED on the rover** (2026-07-26); ⚠️ `sudo systemctl enable --now tfmini` for the drone airframe |
 | `ldlidar.service` | LDRobot STL-19 LiDAR — **DISABLED** (hardware with other team since 2026-04-17; re-fit planned, roadmap O1) |
-| `vision_streaming.service` | Camera/vision streaming ROS2 node |
+| `vision_streaming.service` | FPV camera (LG Smart Cam) → live video in G-Control; not the Gemini |
 | `block-traffic.service` | Firewall: block DDS multicast on WFB iface |
 | `wifibroadcast.service` + `wifibroadcast@drone.service` | WFB-NG (oneshot setup + drone profile instance) |
 | `system_files_sync.timer` | Config auto-backup to codex-work (boot + daily) |
@@ -292,7 +292,7 @@ optional secondary cam ────────────┘    PiP overlay
   (resolved /dev/videoN); node prefers `camera_id`, re-resolves on every (re)start, so boot-time
   /dev/videoN shuffles can't break the stream
 - ffmpeg watchdog in node: dead ffmpeg is reaped, error logged to journal, restart with 2s→30s backoff (no more silent black feed)
-- late-video watchdog in node (12-25): video more than 2 s behind the camera for 6 s → restart, drops the old pictures; detail: `ros2_ws/docs/vision_streaming.md` §2.2
+- late-video watchdog in node (12-25): video more than 2 s behind the FPV camera for 6 s → restart, drops the old pictures; detail: `ros2_ws/docs/vision_streaming.md` §2.2
 - Current FPV (live `/etc/vision_streaming.conf`, 2026-07-26): LG cam **1280×720 MJPG 30fps 2000K**
   (user-applied from QGC) — full detail: `vision_multicam_companion.md`. *(2026-12-12: the live conf reads
   640×480 30 fps 2000K — the mode is operator-set from QGC and changes without notice; read the conf.)*
@@ -360,7 +360,7 @@ optional secondary cam ────────────┘    PiP overlay
 - **Source:** `ros2_ws/src/rc_control/rc_control/rc_control_node.py`
 - **Config:** `ros2_ws/src/rc_control/config/rc_mapping.yaml` (master config, loaded at startup from installed share dir)
 - **Subscribes:** `/fmu/out/input_rc` (px4_msgs/InputRc, BEST_EFFORT QoS)
-- **Function 1 — Camera switching:**
+- **Function 1 — FPV camera switching:**
   - RC channel: CH9 (index 8, 0-based), tolerance ±50 PWM
   - Calls `/usr/local/bin/vision_config_manager` with device path args
   - PWM positions: front=1012 (`/dev/video0`), bottom=1514 (`/dev/video2`), split=2014 (both cameras, PiP)
@@ -382,7 +382,7 @@ optional secondary cam ────────────┘    PiP overlay
   - `[general]`: `rtp_ip`, `rtp_port`
   - `[primary]`: `camera_name`, `resolution`, `bitrate`, `fps`, `format`
   - `[secondary]` (optional): `camera_name`, `resolution`, `bitrate`, `pip_position`, `pip_size`
-- **Function:** Launches FFmpeg to encode and RTP-stream camera(s) to WFB-NG
+- **Function:** Launches FFmpeg to encode and RTP-stream the FPV camera(s) to WFB-NG
 - **Camera switch integration:** `vision_config_manager` binary rewrites `/etc/vision_streaming.conf` and restarts this service when RC switch fires
 - **PiP positions supported:** `bottom-right`, `bottom-left`, `top-right`, `top-left`, `center`
 
@@ -449,9 +449,9 @@ shares the DDS domain. Only two of the fifteen are Python.
 | 7 | `autonav_mode` — PX4 external mode **+ the collision reflex** (+ no-pivot guard, 2026-11-29: `\|yaw\| ≤ \|v\|/0.30 m`, applied after the reflex) | `autonav_mode` | C++ | `rover-autonav-mode.service` ✅ |
 | 8 | `rover_ekf_bridge` — `/odom` → EKF2 EV velocity | `rover_ekf_bridge` | C++ | `rover-ekf-bridge.service` ✅ from boot, silent until the floor is confirmed |
 | 9-14 | `controller_server` (DWB) · `planner_server` · `behavior_server` · `bt_navigator` · `velocity_smoother` · `lifecycle_manager` | stock Nav2 | C++ | ROZ-NAV2: started by `rover-loc-auto`; `rover-nav2.service` disabled |
-| 15 | `rc_control_node` — CH9 camera (CH10 shutdown-reboot removed 12-21) | `rc_control` | **Python** | `rc_control_node.service` ✅ |
+| 15 | `rc_control_node` — CH9 FPV camera (CH10 shutdown-reboot removed 12-21) | `rc_control` | **Python** | `rc_control_node.service` ✅ |
 
-> *(updated 2026-12-12)* **Where they run now:** rows 2–5 and 9–14 (camera, TF, scans, Nav2) run on **ROZ-NAV2**;
+> *(updated 2026-12-12)* **Where they run now:** rows 2–5 and 9–14 (Gemini, TF, scans, Nav2) run on **ROZ-NAV2**;
 > rows 1, 6, 7, 8, 15 on this box. Nav2 on ROZ-NAV2 uses `nav2_forward_flat.yaml`; the `/cmd_vel` watchdog (0.5 s) in
 > `autonav_mode` stops the rover if ROZ-NAV2 or the cable dies.
 
@@ -460,10 +460,10 @@ Built but deliberately not running: `rov_collision_stop`, `obstacle_distance`, `
 drone airframe). RTAB-Map localization has no unit because R1 is unresolved.
 
 🔴 **A unit reading `active` proves nothing about whether data is flowing.** Verified again
-2026-09-20: all four perception/odometry units read `active`, the camera container was burning 46% of
+2026-09-20: all four perception/odometry units read `active`, the Gemini container was burning 46% of
 a core and the Gemini was present on USB, yet depth, `/scan`, `/odom` and `/tf` were all at
 **0.00 Hz** measured with a direct rclpy subscriber. Measure rates, never `is-active`. Recovery order
-is camera → scan → scan-3d → odometry, in that order.
+is Gemini (`rover-camera`) → scan → scan-3d → odometry, in that order.
 
 ### Other packages (no active service, reference/example)
 - `arm_drone` — arm/disarm utilities
@@ -925,7 +925,7 @@ while the other keeps WFB. Never 0 WFB cards.
 | No DDS / no `/fmu/out/*` | 0 RX bytes on `ttyAMA4` with the agent stopped ⇒ wiring (pins 32/33) |
 | WFB down | `wifibroadcast@drone`; then the GCS end |
 | No video | CPU starvation first (`ps -eo pid,pcpu --sort=-pcpu`), then ffmpeg / port 5602 |
-| No `/scan` / cloud | On ROZ-NAV2: restart camera → scan → scan-3d, in that order |
+| No `/scan` / cloud | On ROZ-NAV2: restart Gemini (`rover-camera`) → scan → scan-3d, in that order |
 | ESCs "offline" | Ask whether they are powered — a powered-off ESC looks like a dead bus. `bldc_can/diag/read_values.py` (`v_in`) |
 
 **No MAVLink connection:**
@@ -1190,7 +1190,7 @@ can probe or select.
 Rewrites `/etc/vision_streaming.conf` and restarts `vision_streaming.service`. Both the RC switch (rc_control_node) and the GCS panel call this same binary.
 **`Rozcam`** — custom image capture tool. Location: `/usr/local/bin/Rozcam` (verify with `which Rozcam`).
 
-### Camera Device Mapping
+### FPV Camera Device Mapping
 
 **Superseded 2026-07-19** by the multicam model (`vision_multicam_companion.md`): cameras are
 identified by stable **`usbcam-<vidpid>-<serial>-i<iface>` sysfs ids** (v2.1 — the earlier v2.0

@@ -81,8 +81,11 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 
 ## Quick Reference
 
+> **Two cameras, two names (2026-12-26).** **Gemini** = Orbbec Gemini 336L depth camera, on **ROZ-NAV2**, service `rover-camera`, topics `/camera/...`: obstacles,
+> collision stop, mapping, position on the map. **FPV camera** = the video camera (now the LG Smart Cam; the See3CAM_CU135 also fits), on the companion **Vind-Roz**, service `vision_streaming`: only the live video in G-Control.
+
 **Vehicle:** rover Terra — two Pi 5s: **Vind-Roz** `10.10.10.10` (this repo: MAVLink, uXRCE, odometry,
-AutoNav mode, FPV, WFB) + **ROZ-NAV2** `10.10.10.11` (Orbbec camera, lidar, scans, position on the map, Nav2).
+AutoNav mode, FPV, WFB) + **ROZ-NAV2** `10.10.10.11` (Gemini 336L depth camera, lidar, scans, position on the map, Nav2).
 **Flight Controller:** custom Pixhawk 6X-RT (NXP i.MX RT1176), PX4 target `px4_fmu-v6xrt`
 **PX4:** custom PXLABS build, git **`a52c38b07d`** (tag `pxlabs-v1.17.0-r2-Beta`) — verify by hash
 **Companion:** Raspberry Pi 5 (8 GB), Ubuntu 24.04 LTS, ROS 2 Jazzy
@@ -98,14 +101,14 @@ tunnel `drone-wfb` `10.5.5.87`. The external Wi-Fi uplink adapter was removed 20
 comes from **internet mode** — one WFB card lent to Wi-Fi by `pxlabs-wfb-wifi` (`system_companion.md` §7, *Internet uplink*).
 `eth0` `10.10.10.10` = ROZ-NAV2 link + wired recovery. Onboard `wlan0` disabled.
 
-**Key services, on Vind-Roz:** `mavlink.router` · `microxrce-agent` · `wifibroadcast@drone` · `vision_streaming` ·
+**Key services, on Vind-Roz:** `mavlink.router` · `microxrce-agent` · `wifibroadcast@drone` · `vision_streaming` (FPV video) ·
 `rc_control_node` · `rover-odometry` · `rover-autonav-mode` · `ext5v-logger` · `nav2-peer-power` ·
 `pxlabs-wfb-wifi-guard` · `system_files_sync.timer`. `rover-ekf-bridge` (since 2026-12-26 on at
 boot, but silent until "Terra is on the floor" is confirmed in G-Control).
-**On ROZ-NAV2:** `rover-camera` · `rover-lidar` · `rover-scan` · `rover-scan-3d` · user services `rover-loc-auto` (position on the map; it also starts
+**On ROZ-NAV2:** `rover-camera` (Gemini) · `rover-lidar` · `rover-scan` · `rover-scan-3d` · user services `rover-loc-auto` (position on the map; it also starts
 the manager and Nav2) · `rover-map-job`. What each one does, for both Pis: `ros2_ws/README.md` → Services. Companion table: `system_companion.md` §6.
 
-**RC:** arm ch5 · mode ch6 · camera ch9 · ~~companion shutdown/reboot ch10~~ (removed 2026-12-21) · **kill ch12**.
+**RC:** arm ch5 · mode ch6 · FPV camera ch9 · ~~companion shutdown/reboot ch10~~ (removed 2026-12-21) · **kill ch12**.
 
 ## Auto-Backup
 
