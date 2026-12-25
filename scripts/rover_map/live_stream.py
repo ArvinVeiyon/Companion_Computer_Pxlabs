@@ -3,7 +3,8 @@
 
 One NDJSON line per tick (5 Hz) on stdout until the reader goes away:
   {"t":unix_s,"pose":{"x","y","yaw","frame"}|null,"scan":{"angle_min","angle_inc","range_max",
-   "n","r_mm_b64","mount"?}|null,"rec":bool,"position":{...}|null}
+   "n","r_mm_b64","mount"?}|null,"rec":bool,"position":{...}|null,
+   "loc":{...}}
 scan = /scan_lidar (D500, 360°), pose = /odom. Either is null when older than STALE_S.
 mount = {"x","y","yaw"} base_link -> scan frame (m, rad; +x fwd, +y left, yaw CCW) from /tf_static, read
 once per stream; absent until the TF is seen. Beam angles stay in the scan frame — rotate by mount.yaw.
@@ -36,6 +37,8 @@ HZ = 5.0
 MAX_BEAMS = 360
 STALE_S = 1.0
 STATUS = os.path.join(os.path.expanduser(os.environ.get('NAV_SPOOL', '~/.nav_manager')), 'status.json')
+AUTO = os.path.expanduser('~/.cache/rover_loc/auto.json')      # loc_auto.py: why there is (no) position
+LOC_KEYS = ('phase', 'reason', 'waiting_for', 'trying', 'map', 'sha256', 'fits', 'auto')
 PIDF = os.path.expanduser('~/rover_data/field/.recorder.pid')
 
 
@@ -57,6 +60,30 @@ def position():
         return None
 
 
+def loc_line(pos=None):
+    """What loc_auto.py says (phase, reason, map ...). If it is not running: the same words from the position line."""
+    try:
+        a = json.load(open(AUTO))
+        if -0.5 <= time.time() - a['t'] < 45.0:
+            return {k: a[k] for k in LOC_KEYS}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    s = (pos or {}).get('state')
+    phase = {None: 'not_running', 'finding': 'searching', 'invalid': 'lost'}.get(s, s)
+    on = phase in ('valid', 'estimated', 'lost')
+    return {'phase': phase, 'reason': (pos or {}).get('reason'), 'waiting_for': [],
+            'trying': pos.get('map') if phase == 'searching' else None, 'map': pos.get('map') if on else None,
+            'sha256': pos.get('reference_id') if on else None, 'fits': [], 'auto': False}
+
+
+def hide_unsettled(pos, loc):
+    """While maps are still being compared, a match on one of them is no position yet: show none."""
+    if not pos or pos.get('x') is None or loc['phase'] in ('valid', 'estimated', 'lost'):
+        return pos
+    return {**pos, 'state': 'finding', 'x': None, 'y': None, 'yaw': None, 'lat': None, 'lon': None,
+            'drive_valid': False, 'reason': 'checking_map'}
+
+
 def se2(m):
     q, p = m.pose.pose.orientation, m.pose.pose.position
     return p.x, p.y, math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
@@ -68,11 +95,22 @@ def odom_near(hist, stamp):
     return best[1] if best and abs(best[0] - stamp) <= 0.1 else None
 
 
-def carry(pos, odom):
-    """position line moved from its own wheel pose pos['odom'] to `odom` (x, y, yaw)."""
+def wheel_reset(before, now):
+    """Two /odom samples (stamp, x, y, yaw) that no driving explains: restart, fault or gap. Same limits as
+    rover_nav_manager/localisation.py (LocLimits.odom_*)."""
+    dt = now[0] - before[0]
+    turn = abs(math.atan2(math.sin(now[3] - before[3]), math.cos(now[3] - before[3])))
+    return not (0.0 <= dt <= 1.0 and math.hypot(now[1] - before[1], now[2] - before[2]) <= 3.0 * dt + 0.15
+                and turn <= 6.0 * dt + math.radians(7.5))
+
+
+def carry(pos, odom, reset_t=-math.inf):
+    """position line moved from its own wheel pose pos['odom'] to `odom` (x, y, yaw). reset_t = when the wheel
+    odometry last restarted: a line from before it cannot be moved to a pose after it."""
     if not pos or pos.get('x') is None:
         return pos
-    if not pos.get('odom') or odom is None:         # a pose from another moment than the scan is not shown
+    old = (pos.get('stamp') or 0.0) <= reset_t + 0.2    # the manager's tick, and its odometry, lag a little
+    if not pos.get('odom') or odom is None or old:  # a pose from another moment than the scan is not shown
         return {**pos, 'state': 'invalid', 'x': None, 'y': None, 'yaw': None, 'lat': None, 'lon': None,
                 'drive_valid': False, 'reason': 'not_synchronised'}
     ox, oy, oa = pos['odom']
@@ -114,9 +152,16 @@ def main():
                              lambda m: last.__setitem__('scan', (time.time(), m)), qos_profile_sensor_data)
     hist = collections.deque(maxlen=60)     # (stamp, /odom), about 1 s
 
+    wheels = {'last': None, 'reset_t': -math.inf}
+
     def on_odom(m):
         last['odom'] = (time.time(), m)
-        hist.append((m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, m))
+        now = (m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, *se2(m))
+        if wheels['last'] and wheel_reset(wheels['last'], now):
+            wheels['reset_t'] = now[0]
+            hist.clear()
+        wheels['last'] = now
+        hist.append((now[0], m))
     node.create_subscription(Odometry, '/odom', on_odom, qos_profile_sensor_data)
     # /tf_static only (latched): a TransformListener would also take the full-rate /tf
     buf = tf2_ros.Buffer()
@@ -146,7 +191,8 @@ def main():
         if at is not None:
             x, y, yaw = se2(at)
             line['pose'] = {'x': round(x, 3), 'y': round(y, 3), 'yaw': round(yaw, 4), 'frame': at.header.frame_id or 'odom'}
-        line['position'] = carry(line['position'], at and se2(at))
+        line['loc'] = loc_line(line['position'])
+        line['position'] = hide_unsettled(carry(line['position'], at and se2(at), wheels['reset_t']), line['loc'])
         if s is not None and now - sts <= STALE_S:
             line['scan'] = pack_scan(s)
             if mount is None or mount[0] != s.header.frame_id:

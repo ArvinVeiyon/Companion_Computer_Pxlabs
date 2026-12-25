@@ -9,7 +9,8 @@
     /home/roz/bin/rover-map map-get <map>          2D grid -> ~/map_export/<map>/<map>.png + .yaml
     /home/roz/bin/rover-map live                   NDJSON stream, 5 Hz: /odom pose + /scan_lidar, until killed
     /home/roz/bin/rover-map loc-start <map>        find + show the rover on that saved map, WITHOUT AutoNav (`live` -> position)
-    /home/roz/bin/rover-map loc-stop | loc-status   end it (idempotent) | running, map, state, reason
+    /home/roz/bin/rover-map loc-stop | loc-status   off until the next boot (idempotent) | running, map, state, reason, phase
+                                                   (it starts by itself: ros2_ws/tools/loc_auto.py on ROZ-NAV2)
     /home/roz/bin/rover-map build-start <bag> <map>  offline map build of a recorded bag, in the background
     /home/roz/bin/rover-map build-status           stage, progress, eta, log tail
     /home/roz/bin/rover-map build-stop             end playback early -> partial map is saved
@@ -441,10 +442,9 @@ def nav_preflight(name, need_places):
 
 
 def loc_job(args):
-    """Run loc_job.py on ROZ-NAV2 (fed over stdin, nothing deployed) -> (rc, its JSON)."""
-    here = os.path.dirname(os.path.realpath(__file__))
-    rc, s = nav2('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; python3 - ' + ' '.join(args),
-                 timeout=60, stdin=open(os.path.join(here, 'loc_job.py')).read())
+    """Run ros2_ws/tools/loc_job.py on ROZ-NAV2 (loc_auto.py there uses the same file) -> (rc, its JSON)."""
+    rc, s = nav2('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
+                 'python3 ~/ros2_ws/tools/loc_job.py ' + ' '.join(args), timeout=75)
     try:
         return rc, json.loads(s.strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -463,12 +463,15 @@ def main(argv):
             out(1, ok=False, error='already recording', dir=st['dir'])
         if build_state()['alive']:
             out(1, ok=False, error='a map build is running (build-status / build-stop)')
-        if loc_job(['status'])[1].get('map'):
-            out(1, ok=False, error='the position display is running (loc-stop first)')
+        room = loc_job(['hold', 'recording'])[1]        # the live position pauses, and comes back after the recording
+        if not room.get('ok'):
+            loc_job(['release'])
+            out(1, ok=False, error='the position display does not stop', detail=room.get('reason'))
         rc, s = nav2(f'{RECORD} start {argv[1]} --images', timeout=60)
         t, dead = topics(s)
         st = recorder_state()
         if rc != 0 or not st['alive']:
+            loc_job(['release'])
             out(1, ok=False, error='recorder did not start', detail=s.strip().splitlines()[-5:])
         out(0, ok=True, recording=True, dir=st['dir'], free_gb=st['free_gb'], topics=t, dead=dead,
             expected_hz=EXPECTED_HZ)
@@ -497,6 +500,7 @@ def main(argv):
         st2 = recorder_state()
         if st2['alive']:
             out(1, ok=False, error='recorder still running after stop', detail=s.strip().splitlines()[-5:])
+        loc_job(['release'])
         out(0, ok=True, recording=False, was_recording=True, dir=st['dir'], size_gb=st2['size_gb'],
             duration_s=float(m.group(1)) if m else None)
     if cmd == 'build-start':
@@ -518,14 +522,19 @@ def main(argv):
             out(1, ok=False, error=f'no bag {bag!r} in ~/rover_data/field')
         if kv.get('exists') == '1':
             out(1, ok=False, error=f'map {name!r} already exists')
-        if kv.get('rtabmap') == '1':
-            out(1, ok=False, error='an rtabmap is already running on ROZ-NAV2')
         if kv.get('lidar') != '1':
             out(1, ok=False, error='bag has no /scan_lidar')
         # rtabmap_mapping needs colour + depth; a lidar-only bag builds an EMPTY map after minutes.
         # ROVER_MAP_ALLOW_NO_IMAGES=1 is for testing the job plumbing only.
         if kv.get('images') != '1' and os.environ.get('ROVER_MAP_ALLOW_NO_IMAGES') != '1':
             out(1, ok=False, error='bag has no camera images (record with record-start)')
+        if kv.get('rtabmap') == '1':                    # the live position pauses, and comes back after the build
+            room = loc_job(['hold', 'building'])[1]
+            if not room.get('ok') or nav2('pgrep -x rtabmap >/dev/null')[0] == 0:
+                loc_job(['release'])
+                out(1, ok=False, error='an rtabmap is already running on ROZ-NAV2')
+        else:
+            loc_job(['hold', 'building'])               # nothing to stop, but it must not start now either
         dur = int(kv['ns']) / 1e9 if kv.get('ns', '').isdigit() else None
         meta = json.dumps({'map_name': name, 'bag': bag, 'bag_duration_s': dur, 'rate': BUILD_RATE,
                            'started_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
@@ -544,6 +553,7 @@ def main(argv):
                      "sleep 2; cat $M/.build.pid 2>/dev/null")
         b = build_state()
         if not b['alive']:
+            loc_job(['release'])
             out(1, ok=False, error='build did not start', **build_report(b))
         out(0, ok=True, building=True, map_name=name, bag=bag, bag_duration_s=dur,
             eta_s=round(dur / BUILD_RATE + BUILD_OVERHEAD_S) if dur else None)
@@ -580,7 +590,7 @@ def main(argv):
         rc, r = loc_job([cmd[4:]] + args)
         if r.get('reason') == 'map_image_mismatch':     # only now, with nothing running: bring the image over
             nav2(f'mkdir -p map_export/{name}')
-            c = subprocess.run(['scp', '-q', '-o', 'BatchMode=yes', f'{d}/{name}.yaml', f'{d}/{name}.png',
+            c = subprocess.run(['scp', '-q', '-o', 'BatchMode=yes', f'{d}/{name}.yaml', f'{d}/{name}.png', f'{d}/meta.json',
                                 f'{NAV2}:map_export/{name}/'], capture_output=True, text=True, timeout=60)
             if c.returncode != 0:
                 out(1, ok=False, error='copying the map image to ROZ-NAV2 failed', detail=c.stderr.strip()[-200:])
