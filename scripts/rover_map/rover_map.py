@@ -15,6 +15,7 @@
                                                    (it starts by itself: ros2_ws/tools/loc_auto.py on ROZ-NAV2)
     /home/roz/bin/rover-map loc-here <map> <x> <y> <yaw>   the operator says where the rover stands (within ~30 cm, 20 deg)
     /home/roz/bin/rover-map map-create <bag> <map>  recording -> cleaned map, by itself (also: retry a failed one)
+    /home/roz/bin/rover-map map-test <bag> <map>   judge a test drive (by itself after record-stop --purpose test)
     /home/roz/bin/rover-map map-create-status [<map>] | map-create-stop     (ros2_ws/tools/map_job.py on ROZ-NAV2)
     /home/roz/bin/rover-map zones-get <map> | zones-put <map>   no-go zones: JSON on stdin (ros2_ws/tools/map_zones.py)
     /home/roz/bin/rover-map map-accept <map>       the operator's yes, {"sha256"} on stdin; only for a map that is `ready`
@@ -519,7 +520,7 @@ def main(argv):
         if st['alive']:
             out(1, ok=False, error='already recording', dir=st['dir'])
         if build_state()['alive']:
-            out(1, ok=False, error='a map build is running (build-status / build-stop)')
+            out(1, ok=False, error='a map build or a test-drive check is running', reason='build_running')
         if what['purpose']:                             # refused before anyone drives for nothing
             _, s = nav2(f"[ -e {MAPS}/{what['map']}.db ] && echo db=1; [ -e {MAPS}/{what['map']}.job.json ] && echo job=1; "
                         'source /opt/ros/jazzy/setup.bash; timeout 8 ros2 topic echo --once --no-daemon /odom nav_msgs/msg/Odometry '
@@ -528,6 +529,10 @@ def main(argv):
                 out(1, ok=False, error='refused', reason='map_exists', map=what['map'])
             if what['purpose'] == 'test' and 'db=1' not in s:
                 out(1, ok=False, error='refused', reason='unknown_map', map=what['map'])
+            if what['purpose'] == 'test':               # only a finished map of map-create can be judged
+                r = map_job('status', what['map'])[1]
+                if r.get('stage') not in ('needs_zones', 'needs_test_drive', 'ready', 'accepted'):
+                    out(1, ok=False, error='refused', reason='not_ready', map=what['map'], stage=r.get('stage'))
             if 'wheels=1' not in s:                     # the ESCs sleep after power-on until the rover is pushed
                 out(1, ok=False, error='refused', reason='no_wheel_data')
         room = loc_job(['hold', 'recording'])[1]        # the live position pauses, and comes back after the recording
@@ -572,15 +577,17 @@ def main(argv):
         what, job = purpose_of(st['dir']), None
         if what['purpose'] == 'map':                    # by itself; its answer never hides that the recording is saved
             job = map_job('start', os.path.basename(st['dir']), what['map'])[1]
+        if what['purpose'] == 'test':
+            job = map_job('test', os.path.basename(st['dir']), what['map'])[1]
         if not (job or {}).get('running'):
             loc_job(['release'])
         out(0, ok=True, recording=False, was_recording=True, dir=st['dir'], size_gb=st2['size_gb'],
-            duration_s=float(m.group(1)) if m else None, **what, **({'map_create': job} if job else {}))
-    if cmd in ('map-create', 'map-create-status', 'map-create-stop'):
-        n = {'map-create': (3,), 'map-create-status': (1, 2), 'map-create-stop': (1,)}[cmd]
+            duration_s=float(m.group(1)) if m else None, **what, **({'map_create' if what['purpose'] == 'map' else 'map_test': job} if job else {}))
+    if cmd in ('map-create', 'map-test', 'map-create-status', 'map-create-stop'):
+        n = {'map-create': (3,), 'map-test': (3,), 'map-create-status': (1, 2), 'map-create-stop': (1,)}[cmd]
         if len(argv) not in n or not all(BAG_NAME.match(a) for a in argv[1:]):
-            out(2, ok=False, error='map-create <bag> <map> | map-create-status [<map>] | map-create-stop')
-        rc, r = map_job({'map-create': 'start', 'map-create-status': 'status', 'map-create-stop': 'stop'}[cmd], *argv[1:])
+            out(2, ok=False, error='map-create <bag> <map> | map-test <bag> <map> | map-create-status [<map>] | map-create-stop')
+        rc, r = map_job({'map-create': 'start', 'map-test': 'test', 'map-create-status': 'status', 'map-create-stop': 'stop'}[cmd], *argv[1:])
         out(rc, **r)
     if cmd in ('zones-get', 'zones-put', 'map-accept'):
         if len(argv) != 2 or not LABEL.match(argv[1]):
