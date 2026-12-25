@@ -367,7 +367,7 @@ def nav(args, timeout=20):
 WATCH_PY = r'''
 import json, os, select, sys, time
 spool = os.path.expanduser(os.environ.get('NAV_SPOOL', '~/.nav_manager'))
-fd = sys.stdin.fileno()
+fd, tail = sys.stdin.fileno(), b''
 def emit(o):
     sys.stdout.write(json.dumps(o, separators=(',', ':')) + '\n'); sys.stdout.flush()
 while True:
@@ -383,18 +383,23 @@ while True:
             eof = True                  # answer the heartbeats already here, then stop
             break
         data += more
+    data = tail + data
+    tail = data[data.rfind(b'\n') + 1:][-64:]      # an unfinished line waits for its rest
     if b'\n' not in data:
         if eof:
             break
         continue
+    # the newest complete beat line, given back so that a late status cannot pass as a fresh one (WSL 12-25)
+    beat = data[:data.rfind(b'\n')].split(b'\n')[-1]
+    hb = ''.join(c for c in beat.decode('ascii', 'ignore') if c.isdigit())[:12]
     try:
         os.utime(os.path.join(spool, 'keepalive'))
         st = json.load(open(os.path.join(spool, 'status.json')))
         age = time.time() - st.get('stamp_utc', 0)
-        emit({'ok': True, **st} if age <= 3 else
-             {'ok': False, 'error': 'nav manager not running (status %.0f s old)' % age})
+        emit({'ok': True, **st, 'hb': hb} if age <= 3 else
+             {'ok': False, 'error': 'nav manager not running (status %.0f s old)' % age, 'hb': hb})
     except (OSError, ValueError):
-        emit({'ok': False, 'error': 'nav manager not running (no spool/status)'})
+        emit({'ok': False, 'error': 'nav manager not running (no spool/status)', 'hb': hb})
     if eof:
         break
 '''
@@ -646,7 +651,7 @@ def main(argv):
             except (IndexError, ValueError):
                 args = []
             if len(argv) != 5 or len(args) != 4 or not LABEL.match(argv[1]):
-                out(2, ok=False, error='loc-here needs <map> <x> <y> <yaw> in map metres and radians')
+                out(2, ok=False, reason='bad_position', error='loc-here needs <map> <x> <y> <yaw> in map metres and radians')
         elif len(argv) != 1:
             out(2, ok=False, error=f'{cmd} takes no arguments')
         rc, r = loc_job([cmd[4:]] + args)
