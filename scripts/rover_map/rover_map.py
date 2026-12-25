@@ -398,7 +398,7 @@ while True:
         os.utime(os.path.join(spool, 'keepalive'))
         st = json.load(open(os.path.join(spool, 'status.json')))
         age = time.time() - st.get('stamp_utc', 0)
-        emit({'ok': True, **st, 'hb': hb} if age <= 3 else
+        emit({'ok': True, **st, 'age_s': round(max(0.0, age), 2), 'hb': hb} if age <= 3 else
              {'ok': False, 'error': 'nav manager not running (status %.0f s old)' % age, 'hb': hb})
     except (OSError, ValueError):
         emit({'ok': False, 'error': 'nav manager not running (no spool/status)', 'hb': hb})
