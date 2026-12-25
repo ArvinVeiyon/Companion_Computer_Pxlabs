@@ -292,6 +292,7 @@ optional secondary cam ────────────┘    PiP overlay
   (resolved /dev/videoN); node prefers `camera_id`, re-resolves on every (re)start, so boot-time
   /dev/videoN shuffles can't break the stream
 - ffmpeg watchdog in node: dead ffmpeg is reaped, error logged to journal, restart with 2s→30s backoff (no more silent black feed)
+- late-video watchdog in node (12-25): video more than 2 s behind the camera for 6 s → restart, drops the old pictures; detail: `ros2_ws/docs/vision_streaming.md` §2.2
 - Current FPV (live `/etc/vision_streaming.conf`, 2026-07-26): LG cam **1280×720 MJPG 30fps 2000K**
   (user-applied from QGC) — full detail: `vision_multicam_companion.md`. *(2026-12-12: the live conf reads
   640×480 30 fps 2000K — the mode is operator-set from QGC and changes without notice; read the conf.)*

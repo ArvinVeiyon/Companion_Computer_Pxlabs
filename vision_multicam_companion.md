@@ -123,6 +123,8 @@ front/bottom cameras **error clearly instead of writing a dead config**.
   `[ERROR] FFmpeg exited with code N after Xs`, then restarted with backoff
   2s → 4s → … → 30s cap (backoff resets after 60s of stable streaming).
   Recovery is automatic as soon as the cause clears (e.g. valid camera applied).
+- **Late-video watchdog (12-25, `ros2_ws` `ad7585e`):** video more than 2 s behind the camera for 6 s → ffmpeg restarts
+  and drops the old pictures; at most about once per 40 s. Detail: `ros2_ws/docs/vision_streaming.md` §2.2.
 - **ffmpeg stderr → journald** (`-loglevel error -nostats`): the real cause
   (wrong format / unplugged / busy device) is visible in
   `journalctl -u vision_streaming`.
