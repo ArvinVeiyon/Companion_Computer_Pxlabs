@@ -259,7 +259,7 @@ UXRCE_DDS_CFG  = 103      # uXRCE-DDS → TELEM3
 | `rover-scan-3d.service` | enabled | height-aware `/scan_3d` from the depth cloud. Runs **alongside** `rover-scan`, not instead of it — it publishes no TF, and the live collision reflex still reads `/scan` |
 | `rover-odometry.service` | enabled, active | wheel/gyro odometry → `/odom` (~100 Hz) |
 | `rover-autonav-mode.service` | enabled, active | `autonav_mode` px4_ros2 mode + reflex collision-stop |
-| `rover-ekf-bridge.service` | **installed but DISABLED on purpose** | EV velocity → EKF2. Wheels-up + closed-loop = self-sustaining limit cycle; start by hand only with the rover on the floor. **AutoNav cannot arm without it — that is deliberate, not a fault.** |
+| `rover-ekf-bridge.service` | ✅ enabled since 2026-12-26, **silent until the floor is confirmed in G-Control** | EV velocity → EKF2. Wheels-up + closed-loop = self-sustaining limit cycle: never confirm the floor on the stands (`ros2_ws/docs/setup_manual.md` C10.3) |
 | `rover-nav2.service` | **installed but DISABLED on purpose** (added 2026-09-20) | The six Nav2 servers — `controller_server` (DWB), `planner_server`, `behavior_server`, `bt_navigator`, `velocity_smoother`, `lifecycle_manager`. This is the unit that publishes `/cmd_vel`, so it is the unit that moves the rover: start it for a run, stop it after. **Restarting it is also the "clear both costmaps" step.** Params default to `nav2_forward_flat.yaml` (the armed-run config) via `Environment=NAV2_PARAMS=`; override with `systemctl edit rover-nav2`. ⛔ Never run `nav2_forward.yaml` armed — voxel layer active commanded a sustained max-rate spin. See `ros2_ws/docs/setup_manual.md` §C6b |
 
 ### OS trim — stock Ubuntu services disabled *(2026-10-29)*
@@ -447,7 +447,7 @@ shares the DDS domain. Only two of the fifteen are Python.
 | 5 | `pointcloud_to_laserscan` → `/scan_3d` | stock | C++ | `rover-scan-3d.service` ✅ |
 | 6 | `wheel_odometry_node` → `/odom` + TF | `rover_odometry` | **Python** | `rover-odometry.service` ✅ |
 | 7 | `autonav_mode` — PX4 external mode **+ the collision reflex** (+ no-pivot guard, 2026-11-29: `\|yaw\| ≤ \|v\|/0.30 m`, applied after the reflex) | `autonav_mode` | C++ | `rover-autonav-mode.service` ✅ |
-| 8 | `rover_ekf_bridge` — `/odom` → EKF2 EV velocity | `rover_ekf_bridge` | C++ | `rover-ekf-bridge.service` ⛔ manual, floor only |
+| 8 | `rover_ekf_bridge` — `/odom` → EKF2 EV velocity | `rover_ekf_bridge` | C++ | `rover-ekf-bridge.service` ✅ from boot, silent until the floor is confirmed |
 | 9-14 | `controller_server` (DWB) · `planner_server` · `behavior_server` · `bt_navigator` · `velocity_smoother` · `lifecycle_manager` | stock Nav2 | C++ | `rover-nav2.service` ⛔ manual |
 | 15 | `rc_control_node` — CH9 camera (CH10 shutdown-reboot removed 12-21) | `rc_control` | **Python** | `rc_control_node.service` ✅ |
 
@@ -636,7 +636,7 @@ sudo apt install ros-jazzy-px4-msgs  # if available, else build from src
 colcon build --symlink-install
 echo "source ~/ros2_ws/install/setup.bash" >> ~/.bashrc
 ```
-*(added 2026-12-12)* Rover units: `ros2_ws/systemd/install_rover_units.sh` (leaves `rover-ekf-bridge` and `rover-nav2` disabled).
+*(added 2026-12-12)* Rover units: `ros2_ws/systemd/install_rover_units.sh` (leaves `rover-nav2` disabled; enables `rover-ekf-bridge` since 2026-12-26).
 
 ### Step 7 — Install vision_config_manager
 ```bash

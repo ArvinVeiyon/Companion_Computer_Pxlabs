@@ -100,8 +100,10 @@ comes from **internet mode** — one WFB card lent to Wi-Fi by `pxlabs-wfb-wifi`
 
 **Key services:** `mavlink.router` · `microxrce-agent` · `wifibroadcast@drone` · `vision_streaming` ·
 `rc_control_node` · `rover-odometry` · `rover-autonav-mode` · `ext5v-logger` · `nav2-peer-power` ·
-`pxlabs-wfb-wifi-guard` · `system_files_sync.timer`. `rover-ekf-bridge` is **disabled on purpose**
-(floor-only manual start). Camera/scan/Nav2 units run on ROZ-NAV2. Full table: `system_companion.md` §6.
+`pxlabs-wfb-wifi-guard` · `system_files_sync.timer`. `rover-ekf-bridge` (since 2026-12-26 on at
+boot, but silent until "Terra is on the floor" is confirmed in G-Control).
+**On ROZ-NAV2:** `rover-camera` · `rover-lidar` · `rover-scan` · `rover-scan-3d` · user services `rover-loc-auto` (position on the map; it also starts
+the manager and Nav2) · `rover-map-job`. What each one does, for both Pis: `ros2_ws/README.md` → Services. Companion table: `system_companion.md` §6.
 
 **RC:** arm ch5 · mode ch6 · camera ch9 · ~~companion shutdown/reboot ch10~~ (removed 2026-12-21) · **kill ch12**.
 
