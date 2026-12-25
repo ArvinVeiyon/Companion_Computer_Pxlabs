@@ -82,7 +82,7 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 ## Quick Reference
 
 **Vehicle:** rover Terra — two Pi 5s: **Vind-Roz** `10.10.10.10` (this repo: MAVLink, uXRCE, odometry,
-AutoNav mode, FPV, WFB) + **ROZ-NAV2** `10.10.10.11` (Orbbec camera, scans, Nav2).
+AutoNav mode, FPV, WFB) + **ROZ-NAV2** `10.10.10.11` (Orbbec camera, lidar, scans, position on the map, Nav2).
 **Flight Controller:** custom Pixhawk 6X-RT (NXP i.MX RT1176), PX4 target `px4_fmu-v6xrt`
 **PX4:** custom PXLABS build, git **`a52c38b07d`** (tag `pxlabs-v1.17.0-r2-Beta`) — verify by hash
 **Companion:** Raspberry Pi 5 (8 GB), Ubuntu 24.04 LTS, ROS 2 Jazzy
@@ -98,7 +98,7 @@ tunnel `drone-wfb` `10.5.5.87`. The external Wi-Fi uplink adapter was removed 20
 comes from **internet mode** — one WFB card lent to Wi-Fi by `pxlabs-wfb-wifi` (`system_companion.md` §7, *Internet uplink*).
 `eth0` `10.10.10.10` = ROZ-NAV2 link + wired recovery. Onboard `wlan0` disabled.
 
-**Key services:** `mavlink.router` · `microxrce-agent` · `wifibroadcast@drone` · `vision_streaming` ·
+**Key services, on Vind-Roz:** `mavlink.router` · `microxrce-agent` · `wifibroadcast@drone` · `vision_streaming` ·
 `rc_control_node` · `rover-odometry` · `rover-autonav-mode` · `ext5v-logger` · `nav2-peer-power` ·
 `pxlabs-wfb-wifi-guard` · `system_files_sync.timer`. `rover-ekf-bridge` (since 2026-12-26 on at
 boot, but silent until "Terra is on the floor" is confirmed in G-Control).

@@ -17,7 +17,7 @@ Hostname: `Vind-Roz` | Platform: PX4 — used across aerial drone and ground rov
 | Host | Address (eth0, direct cable) | Runs |
 |---|---|---|
 | **Vind-Roz** (this box) | `10.10.10.10/24` | MAVLink router, uXRCE-DDS agent, wheel odometry, AutoNav external mode + collision reflex, FPV video, WFB-NG, chrony server |
-| **ROZ-NAV2** (2nd Pi 5) | `10.10.10.11/24` | Orbbec camera, `/scan` + `/scan_3d`, **Nav2 (`rover-nav2` enabled there)** |
+| **ROZ-NAV2** (2nd Pi 5) | `10.10.10.11/24` | Orbbec camera, `/scan` + `/scan_3d`, D500 lidar, position on the map, **Nav2 (started by the user service `rover-loc-auto`; `rover-nav2` is disabled there too, 2026-12-26)** |
 
 The two share DDS domain 0 over eth0 (`/odom` age at ROZ-NAV2: median 1.2 ms). ROZ-NAV2 has no
 internet and takes time from this box (`/etc/chrony/conf.d/nav2-eth0.conf`). It is powered off with
@@ -254,13 +254,13 @@ UXRCE_DDS_CFG  = 103      # uXRCE-DDS → TELEM3
 > ⛔ Don't start them here, and never hand-launch Nav2 beside the service on ROZ-NAV2.
 | Service | State | Description |
 |---|---|---|
-| `rover-camera.service` | enabled, active | Orbbec Gemini 336L ROS2 wrapper |
-| `rover-scan.service` | enabled, active | depth → `/scan` LaserScan (~20 Hz) |
-| `rover-scan-3d.service` | enabled | height-aware `/scan_3d` from the depth cloud. Runs **alongside** `rover-scan`, not instead of it — it publishes no TF, and the live collision reflex still reads `/scan` |
+| `rover-camera.service` | **ROZ-NAV2: enabled, active** · companion: disabled | Orbbec Gemini 336L ROS2 wrapper |
+| `rover-scan.service` | **ROZ-NAV2: enabled, active** · companion: disabled | depth → `/scan` LaserScan (~20 Hz) |
+| `rover-scan-3d.service` | **ROZ-NAV2: enabled, active** · companion: disabled | height-aware `/scan_3d` from the depth cloud. Runs **alongside** `rover-scan`, not instead of it — it publishes no TF, and the live collision reflex still reads `/scan` |
 | `rover-odometry.service` | enabled, active | wheel/gyro odometry → `/odom` (~100 Hz) |
 | `rover-autonav-mode.service` | enabled, active | `autonav_mode` px4_ros2 mode + reflex collision-stop |
 | `rover-ekf-bridge.service` | ✅ enabled since 2026-12-26, **silent until the floor is confirmed in G-Control** | EV velocity → EKF2. Wheels-up + closed-loop = self-sustaining limit cycle: never confirm the floor on the stands (`ros2_ws/docs/setup_manual.md` C10.3) |
-| `rover-nav2.service` | **installed but DISABLED on purpose** (added 2026-09-20) | The six Nav2 servers — `controller_server` (DWB), `planner_server`, `behavior_server`, `bt_navigator`, `velocity_smoother`, `lifecycle_manager`. This is the unit that publishes `/cmd_vel`, so it is the unit that moves the rover: start it for a run, stop it after. **Restarting it is also the "clear both costmaps" step.** Params default to `nav2_forward_flat.yaml` (the armed-run config) via `Environment=NAV2_PARAMS=`; override with `systemctl edit rover-nav2`. ⛔ Never run `nav2_forward.yaml` armed — voxel layer active commanded a sustained max-rate spin. See `ros2_ws/docs/setup_manual.md` §C6b |
+| `rover-nav2.service` | **disabled on both Pis** (added 2026-09-20); on ROZ-NAV2 `rover-loc-auto` starts Nav2 | The six Nav2 servers — `controller_server` (DWB), `planner_server`, `behavior_server`, `bt_navigator`, `velocity_smoother`, `lifecycle_manager`. This is the unit that publishes `/cmd_vel`, so it is the unit that moves the rover: start it for a run, stop it after. **Restarting it is also the "clear both costmaps" step.** Params default to `nav2_forward_flat.yaml` (the armed-run config) via `Environment=NAV2_PARAMS=`; override with `systemctl edit rover-nav2`. ⛔ Never run `nav2_forward.yaml` armed — voxel layer active commanded a sustained max-rate spin. See `ros2_ws/docs/setup_manual.md` §C6b |
 
 ### OS trim — stock Ubuntu services disabled *(2026-10-29)*
 Stock Ubuntu-server daemons with no job on this rover were disabled (tidying — ~120 MB RAM, ~0 CPU; **not** a performance fix). **Kept on purpose:** `avahi-daemon` (mDNS), `ollama` (Phi-3, left as it was — disabled, model kept).
@@ -441,14 +441,14 @@ shares the DDS domain. Only two of the fifteen are Python.
 | # | Node | Package | Lang | Service |
 |---|---|---|---|---|
 | 1 | Micro XRCE-DDS agent | `microxrce-agent` | C++ | `microxrce-agent.service` ✅ |
-| 2 | Orbbec Gemini 336L wrapper | `orbbec_camera` | C++ | `rover-camera.service` ✅ |
-| 3 | `base_link→camera_link` static TF | `tf2_ros` | C++ | inside `rover-scan.service` ✅ |
-| 4 | `depthimage_to_laserscan` → `/scan` | stock | C++ | `rover-scan.service` ✅ |
-| 5 | `pointcloud_to_laserscan` → `/scan_3d` | stock | C++ | `rover-scan-3d.service` ✅ |
+| 2 | Orbbec Gemini 336L wrapper | `orbbec_camera` | C++ | `rover-camera.service` ✅ on ROZ-NAV2 |
+| 3 | `base_link→camera_link` static TF | `tf2_ros` | C++ | inside `rover-scan.service` ✅ on ROZ-NAV2 |
+| 4 | `depthimage_to_laserscan` → `/scan` | stock | C++ | `rover-scan.service` ✅ on ROZ-NAV2 |
+| 5 | `pointcloud_to_laserscan` → `/scan_3d` | stock | C++ | `rover-scan-3d.service` ✅ on ROZ-NAV2 |
 | 6 | `wheel_odometry_node` → `/odom` + TF | `rover_odometry` | **Python** | `rover-odometry.service` ✅ |
 | 7 | `autonav_mode` — PX4 external mode **+ the collision reflex** (+ no-pivot guard, 2026-11-29: `\|yaw\| ≤ \|v\|/0.30 m`, applied after the reflex) | `autonav_mode` | C++ | `rover-autonav-mode.service` ✅ |
 | 8 | `rover_ekf_bridge` — `/odom` → EKF2 EV velocity | `rover_ekf_bridge` | C++ | `rover-ekf-bridge.service` ✅ from boot, silent until the floor is confirmed |
-| 9-14 | `controller_server` (DWB) · `planner_server` · `behavior_server` · `bt_navigator` · `velocity_smoother` · `lifecycle_manager` | stock Nav2 | C++ | `rover-nav2.service` ⛔ manual |
+| 9-14 | `controller_server` (DWB) · `planner_server` · `behavior_server` · `bt_navigator` · `velocity_smoother` · `lifecycle_manager` | stock Nav2 | C++ | ROZ-NAV2: started by `rover-loc-auto`; `rover-nav2.service` disabled |
 | 15 | `rc_control_node` — CH9 camera (CH10 shutdown-reboot removed 12-21) | `rc_control` | **Python** | `rc_control_node.service` ✅ |
 
 > *(updated 2026-12-12)* **Where they run now:** rows 2–5 and 9–14 (camera, TF, scans, Nav2) run on **ROZ-NAV2**;
