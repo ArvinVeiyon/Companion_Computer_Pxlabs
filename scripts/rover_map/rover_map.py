@@ -18,6 +18,7 @@
     /home/roz/bin/rover-map map-test <bag> <map>   judge a test drive (by itself after record-stop --purpose test)
     /home/roz/bin/rover-map map-create-status [<map>] | map-create-stop     (ros2_ws/tools/map_job.py on ROZ-NAV2)
     /home/roz/bin/rover-map zones-get <map> | zones-put <map>   no-go zones: JSON on stdin (ros2_ws/tools/map_zones.py)
+    /home/roz/bin/rover-map pass-rule [<percent>]  show / set how much an optional test drive must recognise (50-100)
     /home/roz/bin/rover-map map-accept <map>       the operator's yes, {"sha256"} on stdin; only for a map that is `ready`
     /home/roz/bin/rover-map build-start <bag> <map>  offline map build of a recorded bag, in the background
     /home/roz/bin/rover-map build-status           stage, progress, eta, log tail
@@ -87,8 +88,8 @@ REGISTRY_FILE = '/home/roz/rover_data/maps/.gcontrol_maps'
 # reloc_check PASS rule, the OPERATOR'S (Vinoth 2026-12-24): on visicp, EVERY relocalization bag has
 # accepted/total >= 0.80 (0.95 until 12-25) AFTER the first fix, with >= 100 frames there, and the live rules
 # never lost the position on the way (position_jumps, stored by map_job.py). No fix = fail; the map's own bag
-# never counts. Results: tools/map_eval.sh -> tools/map_result.py -> <map>.reloc.json.
-RELOC_MIN_ACCEPT_RATIO = 0.80
+# never counts. Since 12-25 it only WARNS: the operator's yes (operator_accepted_utc) is enough. Results: tools/map_eval.sh -> tools/map_result.py -> <map>.reloc.json.
+RELOC_MIN_PERCENT = 80           # default; set from G-Control with pass-rule (kept on ROZ-NAV2 by map_job.py rule)
 RELOC_MIN_FRAMES = 100
 EXPORT = os.path.expanduser('~/map_export')      # map-get output, on the COMPANION (G-Control scp's it)
 # Named places (WSL 12-24 request A): MAPS/<map>.places.json on ROZ-NAV2, next to the .db. Map frame of
@@ -147,7 +148,7 @@ def recorder_state():
             'minutes': minutes, 'free_gb': round(int(kv['free']) / 1e9, 1) if kv.get('free', '').isdigit() else None}
 
 
-def reloc_report(r, source, db_size=None):
+def reloc_report(r, source, db_size=None, percent=RELOC_MIN_PERCENT):
     """Maps-list reloc_check from <map>.reloc.json and <map>.source.json (the bag that built it). Judged
     HERE so the rule can change without re-running. passed: True / False / None = not judged (old result
     format, or the map file changed since)."""
@@ -157,7 +158,7 @@ def reloc_report(r, source, db_size=None):
     out = {'passed': None, 'test_bag': r.get('test_bag'), 'accepted': r.get('accepted'), 'total': r.get('total'),
            'median_err_m': r.get('median_err_m'), 'checked_utc': r.get('checked_utc'), 'rejected': r.get('rejected'),
            'mode': r.get('mode'), 'own_bag': (r.get('test_bag') == built) if built else None,
-           'criterion': f'each test bag: accepted/total >= {RELOC_MIN_ACCEPT_RATIO} after the first fix, '
+           'criterion': f'each test bag: accepted/total >= {percent} % after the first fix, '
                         f'>= {RELOC_MIN_FRAMES} frames, position never lost',
            'operator_accepted_utc': r.get('operator_accepted_utc'), 'runs': []}
     if not isinstance(r.get('runs'), list):
@@ -173,9 +174,9 @@ def reloc_report(r, source, db_size=None):
     if db_size is not None and r.get('db_size') != db_size:
         out['stale'] = True                      # rebuilt since: says nothing about this file
     else:
-        out['passed'] = r.get('mode') == 'visicp' and bool(runs) and all(
+        out['passed'] = None if not runs and not out['own_bag'] else r.get('mode') == 'visicp' and bool(runs) and all(
             (x.get('total') or 0) >= RELOC_MIN_FRAMES and
-            (x.get('accepted') or 0) / x['total'] >= RELOC_MIN_ACCEPT_RATIO and
+            100 * (x.get('accepted') or 0) >= percent * x['total'] and
             not x.get('position_jumps') for x in runs)
     return out
 
@@ -591,6 +592,11 @@ def main(argv):
             out(2, ok=False, error='map-create <bag> <map> | map-test <bag> <map> | map-create-status [<map>] | map-create-stop')
         rc, r = map_job({'map-create': 'start', 'map-test': 'test', 'map-create-status': 'status', 'map-create-stop': 'stop'}[cmd], *argv[1:])
         out(rc, **r)
+    if cmd == 'pass-rule':
+        if len(argv) > 2:
+            out(2, ok=False, error='pass-rule [<percent>]')
+        rc, r = map_job('rule', *argv[1:])
+        out(rc, **r)
     if cmd in ('zones-get', 'zones-put', 'map-accept'):
         if len(argv) != 2 or not LABEL.match(argv[1]):
             out(2, ok=False, error=f'{cmd} needs one map name: 1-40 of [A-Za-z0-9_-]')
@@ -754,7 +760,7 @@ def main(argv):
                          'registered': registered,
                          'modified_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(mtime)),
                          'stage': stages.get(name),
-                         'reloc_check': reloc_report(side['reloc'], side['source'], size)})
+                         'reloc_check': reloc_report(side['reloc'], side['source'], size, stages.get('.min_percent') or RELOC_MIN_PERCENT)})
         out(0, ok=True, maps=maps)
     if cmd == 'map-get':
         if len(argv) != 2 or not LABEL.match(argv[1]):
