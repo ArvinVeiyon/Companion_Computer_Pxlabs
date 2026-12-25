@@ -27,7 +27,7 @@ selection — all driven from QGC.
 
 | Component | Version | Location | What changed |
 |---|---|---|---|
-| vision_config_manager | **v2.2.2** | `/usr/local/bin/vision_config_manager` | v2.2.2: setter guard widened to BaseException; v2.2.1: setter can't strand the stream; v2.2.0: conf section matched by `camera_id` (see 4c); v2.1: sysfs discovery + usbcam ids + `migrate-store`; v2.0: `list/set-alias/apply` + guard; legacy modes kept |
+| vision_config_manager | **v2.2.4** | `/usr/local/bin/vision_config_manager` | v2.2.4 (12-25): selecting the same camera keeps its resolution/fps/format; v2.2.3: staging file per call; v2.2.2: setter guard widened to BaseException; v2.2.1: setter can't strand the stream; v2.2.0: conf section matched by `camera_id` (see 4c); v2.1: sysfs discovery + usbcam ids + `migrate-store`; v2.0: `list/set-alias/apply` + guard; legacy modes kept |
 | vision_streaming node | `164420e` | `ros2_ws` main | capture node picked by sysfs `index` (not lowest videoN); stall watchdog; camera_id resolution; stderr→journal |
 | camera store | new | `/etc/vision_cameras.yaml` | alias + role_lock per stable camera id |
 | stream conf | extended | `/etc/vision_streaming.conf` | new optional `camera_id` key per section |

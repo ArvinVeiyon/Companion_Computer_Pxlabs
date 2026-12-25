@@ -286,7 +286,7 @@ FPV cam (LG, by-id → /dev/videoN) ─► FFmpeg (libx264 ultrafast) ─► RTP
 optional secondary cam ────────────┘    PiP overlay
 ```
 - ROS2 node: `vision_streaming_node` (Python, package `vision_streaming`)
-- Config file: `/etc/vision_streaming.conf` — written by `vision_config_manager` **v2.1.0** (2026-07-19):
+- Config file: `/etc/vision_streaming.conf` — written by `vision_config_manager` **v2.2.4** (v2.1.0 on 2026-07-19; since 12-25 the chosen resolution persists):
   each section carries `camera_id` (stable **`usbcam-<vidpid>-<serial>-i<iface>` sysfs key**; legacy
   by-id keys still resolve but are deprecated — by-id index order is not boot-stable) + `camera_name`
   (resolved /dev/videoN); node prefers `camera_id`, re-resolves on every (re)start, so boot-time
