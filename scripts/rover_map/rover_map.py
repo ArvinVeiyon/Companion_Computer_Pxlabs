@@ -30,6 +30,8 @@
     /home/roz/bin/rover-map plan-preview <map>     path to a goal WITHOUT driving; {"goal":{x,y,yaw}} or {"place":id} on stdin
     /home/roz/bin/rover-map goto-load <map>        store + validate ONE goal (same stdin); NEVER drives, works disarmed
     /home/roz/bin/rover-map mission-load <map>     {"mission":id} or {"steps":[{place|x,y,yaw?,wait_s}]}; NEVER drives
+    /home/roz/bin/rover-map nav-floor              {"plan_id", "on_floor": true} on stdin: the operator says Terra stands on the floor, for
+                                                   this loaded goal, disarmed. Needed before AutoNav can be armed indoors (nav-status `bridge`)
     /home/roz/bin/rover-map nav-start              drive the loaded plan: needs PX4 armed AND in AutoNav AND position OK
                                                    stdin {"plan_id","stop_seq","epoch","sha256"} = START GUARD, all four needed
                                                    (refused stale_start / plan_changed if a stop or a new plan came since)
@@ -873,6 +875,17 @@ def main(argv):
             os.execvp('python3', ['python3', '-c', WATCH_PY])
         os.execvp('ssh', ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'ServerAliveInterval=2',
                           '-o', 'ServerAliveCountMax=2', NAV2, 'python3 -c ' + shlex.quote(WATCH_PY)])
+    if cmd == 'nav-floor':                          # moves nothing: only then may the wheel speed go to PX4 (rover_ekf_bridge)
+        if len(argv) != 1:
+            out(2, ok=False, error='nav-floor takes no arguments')
+        try:
+            q = json.loads(sys.stdin.read(4096))
+        except ValueError as e:
+            out(2, ok=False, error=f'stdin is not JSON: {e}')
+        if not isinstance(q, dict) or set(q) != {'plan_id', 'on_floor'} or not isinstance(q['plan_id'], str) or q['on_floor'] is not True:
+            out(2, ok=False, error='nav-floor needs {"plan_id": str, "on_floor": true} on stdin')
+        r = nav(['cmd', json.dumps({'cmd': 'floor', **q})])
+        out(0 if r.get('ok') else 1, **r)
     if cmd in ('nav-status', 'nav-stop', 'nav-cancel', 'nav-start'):
         if len(argv) != 1:
             out(2, ok=False, error=f'{cmd} takes no arguments')
