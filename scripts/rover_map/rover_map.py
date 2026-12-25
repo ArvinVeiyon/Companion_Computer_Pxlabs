@@ -2,6 +2,8 @@
 """rover-map — the companion command G-Control calls for indoor mapping. ONE JSON line on stdout.
 
     /home/roz/bin/rover-map record-start <label>   start a MAPPING bag on ROZ-NAV2
+                 [--purpose map | --purpose test --map <map>]   map: its map is built by itself after record-stop
+                                                   test: a drive to check <map>; refused without wheel data
     /home/roz/bin/rover-map record-status [--fast] recording? size, minutes, per-topic rates
                                                    (--fast: no rates, topics/dead = null)
     /home/roz/bin/rover-map record-stop            stop it (idempotent)
@@ -11,6 +13,8 @@
     /home/roz/bin/rover-map loc-start <map>        find + show the rover on that saved map, WITHOUT AutoNav (`live` -> position)
     /home/roz/bin/rover-map loc-stop | loc-status   off until the next boot (idempotent) | running, map, state, reason, phase
                                                    (it starts by itself: ros2_ws/tools/loc_auto.py on ROZ-NAV2)
+    /home/roz/bin/rover-map map-create <bag> <map>  recording -> cleaned map, by itself (also: retry a failed one)
+    /home/roz/bin/rover-map map-create-status [<map>] | map-create-stop     (ros2_ws/tools/map_job.py on ROZ-NAV2)
     /home/roz/bin/rover-map build-start <bag> <map>  offline map build of a recorded bag, in the background
     /home/roz/bin/rover-map build-status           stage, progress, eta, log tail
     /home/roz/bin/rover-map build-stop             end playback early -> partial map is saved
@@ -230,6 +234,28 @@ def build_report(b):
                 started_utc=meta.get('started_utc'), stopped=b['stopped'],
                 nodes=int(m.group(1)) if m else None,   # 0 on a 'done' build = EMPTY map, don't offer it
                 result=result or refused, log_tail=texts[-8:])
+
+
+def map_job(*args, timeout=60):
+    """ros2_ws/tools/map_job.py on ROZ-NAV2 -> (exit code, its JSON line)."""
+    rc, s = nav2('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
+                 'python3 ~/ros2_ws/tools/map_job.py ' + ' '.join(map(shlex.quote, args)), timeout=timeout)
+    for line in reversed(s.splitlines()):
+        if line.startswith('{'):
+            return rc, json.loads(line)
+    out(1, ok=False, error='map_job gave no answer', detail=s.strip().splitlines()[-4:])
+
+
+def purpose_of(bag_dir):
+    """What record-start was told about this recording: {'purpose', 'map'}, both None if nothing."""
+    none = {'purpose': None, 'map': None}
+    if not bag_dir:
+        return none
+    _, s = nav2(f'cat {shlex.quote(bag_dir)}/purpose.json 2>/dev/null')
+    try:
+        return {k: json.loads(s)[k] for k in none}
+    except (ValueError, KeyError, TypeError):
+        return none
 
 
 def finite(v):
@@ -456,13 +482,29 @@ def main(argv):
         out(2, ok=False, error='usage: rover-map record-start <label> | record-status | record-stop | list [--all] | map-get <map> | live | loc-start <map> | loc-stop | loc-status | build-start <bag> <map> | build-status | build-stop | places-get|missions-get <map> | places-put|missions-put <map> < json')
     cmd = argv[0]
     if cmd == 'record-start':
-        if len(argv) != 2 or not LABEL.match(argv[1]):
-            out(2, ok=False, error='record-start needs one label: 1-40 of [A-Za-z0-9_-]')
+        opt = argv[2:]
+        what = {'purpose': opt[1] if len(opt) > 1 and opt[0] == '--purpose' else None,
+                'map': opt[3] if len(opt) > 3 and opt[2] == '--map' else None}
+        if len(argv) < 2 or not LABEL.match(argv[1]) or (len(opt), what['purpose']) not in ((0, None), (2, 'map'), (4, 'test')) \
+                or (len(opt) == 4 and not (what['map'] and LABEL.match(what['map']))):
+            out(2, ok=False, error='record-start <label> [--purpose map | --purpose test --map <map>], names 1-40 of [A-Za-z0-9_-]')
+        if what['purpose'] == 'map':
+            what['map'] = argv[1]
         st = recorder_state()
         if st['alive']:
             out(1, ok=False, error='already recording', dir=st['dir'])
         if build_state()['alive']:
             out(1, ok=False, error='a map build is running (build-status / build-stop)')
+        if what['purpose']:                             # refused before anyone drives for nothing
+            _, s = nav2(f"[ -e {MAPS}/{what['map']}.db ] && echo db=1; [ -e {MAPS}/{what['map']}.job.json ] && echo job=1; "
+                        'source /opt/ros/jazzy/setup.bash; timeout 8 ros2 topic echo --once --no-daemon /odom nav_msgs/msg/Odometry '
+                        '>/dev/null 2>&1 && echo wheels=1')
+            if what['purpose'] == 'map' and ('db=1' in s or 'job=1' in s):
+                out(1, ok=False, error='refused', reason='map_exists', map=what['map'])
+            if what['purpose'] == 'test' and 'db=1' not in s:
+                out(1, ok=False, error='refused', reason='unknown_map', map=what['map'])
+            if 'wheels=1' not in s:                     # the ESCs sleep after power-on until the rover is pushed
+                out(1, ok=False, error='refused', reason='no_wheel_data')
         room = loc_job(['hold', 'recording'])[1]        # the live position pauses, and comes back after the recording
         if not room.get('ok'):
             loc_job(['release'])
@@ -473,8 +515,10 @@ def main(argv):
         if rc != 0 or not st['alive']:
             loc_job(['release'])
             out(1, ok=False, error='recorder did not start', detail=s.strip().splitlines()[-5:])
+        if what['purpose']:
+            nav2(f"cat > {shlex.quote(st['dir'])}/purpose.json", stdin=json.dumps(what))
         out(0, ok=True, recording=True, dir=st['dir'], free_gb=st['free_gb'], topics=t, dead=dead,
-            expected_hz=EXPECTED_HZ)
+            expected_hz=EXPECTED_HZ, **what)
     if cmd == 'record-status':
         if argv[1:] not in ([], ['--fast']):
             out(2, ok=False, error='record-status takes only --fast')
@@ -490,7 +534,7 @@ def main(argv):
         out(0, ok=not died, recording=st['alive'], died=died, **where,
             size_gb=st['size_gb'] if st['alive'] or died else None,
             minutes=st['minutes'] if st['alive'] else None, free_gb=st['free_gb'],
-            topics=t, dead=dead, expected_hz=EXPECTED_HZ)
+            topics=t, dead=dead, expected_hz=EXPECTED_HZ, **purpose_of(st['dir']))
     if cmd == 'record-stop':
         st = recorder_state()
         if not st['alive']:
@@ -500,9 +544,19 @@ def main(argv):
         st2 = recorder_state()
         if st2['alive']:
             out(1, ok=False, error='recorder still running after stop', detail=s.strip().splitlines()[-5:])
-        loc_job(['release'])
+        what, job = purpose_of(st['dir']), None
+        if what['purpose'] == 'map':                    # by itself; its answer never hides that the recording is saved
+            job = map_job('start', os.path.basename(st['dir']), what['map'])[1]
+        if not (job or {}).get('running'):
+            loc_job(['release'])
         out(0, ok=True, recording=False, was_recording=True, dir=st['dir'], size_gb=st2['size_gb'],
-            duration_s=float(m.group(1)) if m else None)
+            duration_s=float(m.group(1)) if m else None, **what, **({'map_create': job} if job else {}))
+    if cmd in ('map-create', 'map-create-status', 'map-create-stop'):
+        n = {'map-create': (3,), 'map-create-status': (1, 2), 'map-create-stop': (1,)}[cmd]
+        if len(argv) not in n or not all(BAG_NAME.match(a) for a in argv[1:]):
+            out(2, ok=False, error='map-create <bag> <map> | map-create-status [<map>] | map-create-stop')
+        rc, r = map_job({'map-create': 'start', 'map-create-status': 'status', 'map-create-stop': 'stop'}[cmd], *argv[1:])
+        out(rc, **r)
     if cmd == 'build-start':
         if len(argv) != 3 or not BAG_NAME.match(argv[1]) or not LABEL.match(argv[2]):
             out(2, ok=False, error='build-start needs <bag_dir_name> (folder under ~/rover_data/field) '
@@ -638,7 +692,7 @@ def main(argv):
                     "            side[k] = None\n"
                     "    print(json.dumps([n, st.st_size, int(st.st_mtime), n in reg, nodes, side]))\n"
                     "PY")
-        maps = []
+        stages, maps = map_job('stages')[1], []
         for line in s.splitlines():
             try:
                 name, size, mtime, registered, nodes, side = json.loads(line)
@@ -649,6 +703,7 @@ def main(argv):
             maps.append({'name': name, 'size_mb': round(size / 1e6, 1), 'nodes': nodes,
                          'registered': registered,
                          'modified_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(mtime)),
+                         'stage': stages.get(name),
                          'reloc_check': reloc_report(side['reloc'], side['source'], size)})
         out(0, ok=True, maps=maps)
     if cmd == 'map-get':
@@ -668,6 +723,22 @@ def main(argv):
                 out(0, **meta['result'], cached=True)
         except (OSError, ValueError, KeyError):
             pass
+        _, s = nav2(f'cat map_export/{name}/meta.json 2>/dev/null')
+        try:                                    # made by map-create: that image stays, zones and places are drawn on it
+            meta = json.loads(s)
+            made = meta.get('job') and (meta['db_size'], meta['db_mtime']) == (db_size, db_mtime)
+        except (ValueError, KeyError):
+            made = False
+        if made:
+            os.makedirs(dest, exist_ok=True)
+            c = subprocess.run(['scp', '-q', '-o', 'BatchMode=yes', *(f'{NAV2}:map_export/{name}/{f}' for f in (f'{name}.png', f'{name}.yaml')),
+                                dest], capture_output=True, text=True, timeout=60)
+            if c.returncode != 0 or hashlib.sha256(open(png, 'rb').read()).hexdigest() != meta['result']['sha256']:
+                out(1, ok=False, error='copy from ROZ-NAV2 failed', detail=c.stderr.strip().splitlines()[-3:])
+            meta['result'].update(png=png, yaml=yml)
+            with open(metaf, 'w') as f:
+                json.dump(meta, f)
+            out(0, **meta['result'], cached=False)
         if build_state()['alive']:
             out(1, ok=False, error='a map build is running -- try again after it finishes')
         tmp = f'/tmp/mapget_out_{name}'
