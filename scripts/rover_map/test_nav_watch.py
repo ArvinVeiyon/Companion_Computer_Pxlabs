@@ -20,11 +20,12 @@ class W:
 
     def beat(self, line):
         """-> (hb of the answer, keep-alive renewed?)"""
-        os.utime(self.k, (1, 1))
+        open(self.k, 'w').write('0')
         self.p.stdin.write(line + '\n')
         r = json.loads(self.p.stdout.readline())
         assert r['ok'] and r['age_s'] >= 0
-        return r['hb'], os.stat(self.k).st_mtime > 1
+        self.t = float(open(self.k).read())
+        return r['hb'], self.t > 0
 
 
 @pytest.fixture
@@ -50,10 +51,10 @@ def test_a_look_at_the_status_does_not_renew(tmp_path):
     w = W(tmp_path)
     w.p.kill()
     os.makedirs(tmp_path / 'cmd')
-    os.utime(w.k, (1, 1))
+    open(w.k, 'w').write('0')
     r = subprocess.run([sys.executable, R, 'nav-status'], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                        env={**os.environ, 'NAV_SPOOL': str(tmp_path), 'ROVER_MAP_NAV_LOCAL': '1'})
-    assert json.loads(r.stdout)['state'] == 'idle' and os.stat(w.k).st_mtime == 1
+    assert json.loads(r.stdout)['state'] == 'idle' and open(w.k).read() == '0'
 
 
 G = {'plan_id': 'p', 'stop_seq': 5, 'epoch': 7, 'sha256': 'a' * 64}
@@ -118,3 +119,26 @@ def test_answers_of_another_connection_do_not_count(tmp_path):
 def test_many_beats(w):
     w.beat('0:')
     assert all(w.beat(f'{i}:{i - 1}') == (str(i), True) for i in range(1, 200))
+
+
+def test_the_lease_counts_from_the_answer_that_was_proved(w):
+    w.beat('1:')
+    t = time.monotonic()
+    time.sleep(1.5)
+    assert w.beat('2:1')[1] and abs(w.t - t) < 0.3
+
+
+def test_numbers_only_count_up_also_after_many(w):
+    w.beat('5:')
+    for i in range(6, 70):
+        w.beat(f'{i}:{i - 1}')
+    assert w.beat('5:69') == ('5', False) and w.beat('69:69') == ('69', False) and w.beat('70:69') == ('70', True)
+
+
+def test_an_answer_without_a_status_proves_nothing(w):
+    s = os.path.join(os.path.dirname(w.k), 'status.json')
+    os.rename(s, s + '.away')
+    w.p.stdin.write('1:\n')
+    assert json.loads(w.p.stdout.readline())['ok'] is False
+    os.rename(s + '.away', s)
+    assert w.beat('2:1') == ('2', False) and w.beat('3:2') == ('3', True)

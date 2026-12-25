@@ -31,7 +31,7 @@
     /home/roz/bin/rover-map goto-load <map>        store + validate ONE goal (same stdin); NEVER drives, works disarmed
     /home/roz/bin/rover-map mission-load <map>     {"mission":id} or {"steps":[{place|x,y,yaw?,wait_s}]}; NEVER drives
     /home/roz/bin/rover-map nav-start              drive the loaded plan: needs PX4 armed AND in AutoNav AND position OK
-                                                   optional stdin {"plan_id","stop_seq","epoch","sha256"} = START GUARD
+                                                   stdin {"plan_id","stop_seq","epoch","sha256"} = START GUARD, all four needed
                                                    (refused stale_start / plan_changed if a stop or a new plan came since)
                                                    (while a goto runs: a new goto-load + nav-start re-targets, no stop)
     /home/roz/bin/rover-map nav-status             state, reason, goal, progress. Only a look: it does not keep the rover driving
@@ -367,16 +367,17 @@ def nav(args, timeout=20):
 
 # nav-watch (WSL 12-24): ONE session replaces a nav-status process per heartbeat. Runs on ROZ-NAV2 via
 # `python3 -c`, so our stdin (G-Control's heartbeat lines) flows straight to it. Each heartbeat (a backlog is
-# drained, so a dead G-Control cannot keep the rover alive) = touch keepalive + one status line, same JSON as
+# drained, so a dead G-Control cannot keep the rover alive) = renew the keep-alive + one status line, same JSON as
 # nav-status. No line for 2 s, or EOF => exit, and the manager's 5 s link_lost hold follows. Raw fd reads, no
 # buffered readline: select() cannot see lines already sitting in a Python buffer.
 # Beat '<hb>:<ack>' (WSL 12-25): ack = the newest answer G-Control has received on this connection. The keep-alive is renewed
 # only if that answer left here less than 3 s ago: a beat held up on the link proves nothing about now. '<hb>' alone, '<hb>:'
-# and a number used twice are answered and renew nothing (Codex 12-25, F1). Worst case link dead -> hold: 3 + 5 s.
+# and a number used twice are answered and renew nothing (Codex 12-25, F1). The lease
+# counts from when the proved answer left here, so link dead -> hold is 5 s at most.
 WATCH_PY = r'''
 import json, os, re, select, sys, time
 spool = os.path.expanduser(os.environ.get('NAV_SPOOL', '~/.nav_manager'))
-fd, tail, sent = sys.stdin.fileno(), b'', {}
+fd, tail, sent, last = sys.stdin.fileno(), b'', {}, -1
 def emit(o):
     sys.stdout.write(json.dumps(o, separators=(',', ':')) + '\n'); sys.stdout.flush()
 while True:
@@ -403,17 +404,22 @@ while True:
     beat = beat.decode('ascii', 'replace').strip()
     num, _, ack = beat.partition(':')
     hb = ''.join(c for c in num if c in '0123456789')[:12]
-    fresh = re.fullmatch('[0-9]{1,12}:[0-9]{1,12}', beat) is not None and time.monotonic() - sent.get(ack, -1e9) < 3.0
+    up = hb != '' and int(hb) > last                # numbers only count up: one used again proves nothing
+    fresh = up and re.fullmatch('[0-9]{1,12}:[0-9]{1,12}', beat) is not None and time.monotonic() - sent.get(ack, -1e9) < 3.0
+    last = max(last, int(hb or -1))
     try:
         if fresh:
-            os.utime(os.path.join(spool, 'keepalive'))
+            k = os.path.join(spool, 'keepalive')     # when the proved answer left, not now
+            open(k + '.tmp', 'w').write('%.3f' % sent[ack]); os.replace(k + '.tmp', k)
         st = json.load(open(os.path.join(spool, 'status.json')))
         age = time.time() - st.get('stamp_utc', 0)
-        emit({'ok': True, **st, 'age_s': round(max(0.0, age), 2), 'hb': hb} if age <= 3 else
+        good = age <= 3
+        emit({'ok': True, **st, 'age_s': round(max(0.0, age), 2), 'hb': hb} if good else
              {'ok': False, 'error': 'nav manager not running (status %.0f s old)' % age, 'hb': hb})
     except (OSError, ValueError):
+        good = False
         emit({'ok': False, 'error': 'nav manager not running (no spool/status)', 'hb': hb})
-    if hb and hb not in sent:           # a number used again must not make its old answer look new
+    if up and good:
         sent[hb] = time.monotonic()
         while len(sent) > 50:
             del sent[next(iter(sent))]
