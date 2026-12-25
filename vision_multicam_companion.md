@@ -27,7 +27,7 @@ selection — all driven from QGC.
 
 | Component | Version | Location | What changed |
 |---|---|---|---|
-| vision_config_manager | **v2.2.2** | `/usr/local/bin/vision_config_manager` | v2.2.2: setter guard widened to BaseException; v2.2.1: setter can't strand the stream; v2.2.0: conf section matched by `camera_id` (see 4c); v2.1: sysfs discovery + usbcam ids + `migrate-store`; v2.0: `list/set-alias/apply` + guard; legacy modes kept |
+| vision_config_manager | **v2.2.4** | `/usr/local/bin/vision_config_manager` | v2.2.4 (12-25): selecting the same camera keeps its resolution/fps/format; v2.2.3: staging file per call; v2.2.2: setter guard widened to BaseException; v2.2.1: setter can't strand the stream; v2.2.0: conf section matched by `camera_id` (see 4c); v2.1: sysfs discovery + usbcam ids + `migrate-store`; v2.0: `list/set-alias/apply` + guard; legacy modes kept |
 | vision_streaming node | `164420e` | `ros2_ws` main | capture node picked by sysfs `index` (not lowest videoN); stall watchdog; camera_id resolution; stderr→journal |
 | camera store | new | `/etc/vision_cameras.yaml` | alias + role_lock per stable camera id |
 | stream conf | extended | `/etc/vision_streaming.conf` | new optional `camera_id` key per section |
@@ -123,6 +123,8 @@ front/bottom cameras **error clearly instead of writing a dead config**.
   `[ERROR] FFmpeg exited with code N after Xs`, then restarted with backoff
   2s → 4s → … → 30s cap (backoff resets after 60s of stable streaming).
   Recovery is automatic as soon as the cause clears (e.g. valid camera applied).
+- **Late-video watchdog (12-25, `ros2_ws` `ad7585e`):** video more than 2 s behind the camera for 6 s → ffmpeg restarts
+  and drops the old pictures; at most about once per 40 s. Detail: `ros2_ws/docs/vision_streaming.md` §2.2.
 - **ffmpeg stderr → journald** (`-loglevel error -nostats`): the real cause
   (wrong format / unplugged / busy device) is visible in
   `journalctl -u vision_streaming`.
