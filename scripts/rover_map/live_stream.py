@@ -38,7 +38,7 @@ MAX_BEAMS = 360
 STALE_S = 1.0
 STATUS = os.path.join(os.path.expanduser(os.environ.get('NAV_SPOOL', '~/.nav_manager')), 'status.json')
 AUTO = os.path.expanduser('~/.cache/rover_loc/auto.json')      # loc_auto.py: why there is (no) position
-LOC_KEYS = ('phase', 'reason', 'waiting_for', 'trying', 'map', 'sha256', 'fits', 'auto')
+LOC_KEYS = ('phase', 'reason', 'waiting_for', 'trying', 'map', 'sha256', 'fits', 'auto', 'guess', 'start_from')
 PIDF = os.path.expanduser('~/rover_data/field/.recorder.pid')
 
 
@@ -60,12 +60,28 @@ def position():
         return None
 
 
+def boot():
+    return open('/proc/sys/kernel/random/boot_id').read().strip()
+
+
+def tie(loc, pos):
+    """loc_auto writes its words up to a second later than the manager its position. On the same map image the newer
+    position decides the phase; without a position, or on another image, there is none: never 'valid' beside it."""
+    if loc['phase'] not in ('valid', 'estimated', 'lost'):
+        return loc
+    p = pos or {}
+    if loc['sha256'] and p.get('map') == loc['map'] and p.get('reference_id') == loc['sha256']:
+        phase = {'valid': 'valid', 'estimated': 'estimated'}.get(p.get('state'), 'lost')
+        return {**loc, 'phase': phase, 'reason': p.get('reason')}
+    return {**loc, 'phase': 'searching', 'reason': 'checking_map', 'trying': loc['map'], 'map': None, 'sha256': None}
+
+
 def loc_line(pos=None):
     """What loc_auto.py says (phase, reason, map ...). If it is not running: the same words from the position line."""
     try:
         a = json.load(open(AUTO))
-        if -0.5 <= time.time() - a['t'] < 45.0:
-            return {k: a[k] for k in LOC_KEYS}
+        if a.get('boot') == boot() and -0.5 <= time.time() - a['t'] < 45.0:
+            return tie({k: a.get(k) for k in LOC_KEYS}, pos)
     except (OSError, ValueError, KeyError, TypeError):
         pass
     s = (pos or {}).get('state')
@@ -73,7 +89,7 @@ def loc_line(pos=None):
     on = phase in ('valid', 'estimated', 'lost')
     return {'phase': phase, 'reason': (pos or {}).get('reason'), 'waiting_for': [],
             'trying': pos.get('map') if phase == 'searching' else None, 'map': pos.get('map') if on else None,
-            'sha256': pos.get('reference_id') if on else None, 'fits': [], 'auto': False}
+            'sha256': pos.get('reference_id') if on else None, 'fits': [], 'auto': False, 'guess': None, 'start_from': None}
 
 
 def hide_unsettled(pos, loc):

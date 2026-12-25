@@ -428,13 +428,17 @@ def start_guard():
         g = json.loads(buf)
     except ValueError as e:
         out(2, ok=False, error=f'nav-start stdin is not JSON: {e}')
-    if not isinstance(g, dict) or set(g) - {'plan_id', 'stop_seq'}:
-        out(2, ok=False, error='nav-start stdin: a JSON object with only plan_id and/or stop_seq')
+    if not isinstance(g, dict) or set(g) - {'plan_id', 'stop_seq', 'epoch', 'sha256'}:
+        out(2, ok=False, error='nav-start stdin: a JSON object with only plan_id, stop_seq, epoch, sha256')
     pid, seq = g.get('plan_id'), g.get('stop_seq')
     if not (pid is None or (isinstance(pid, str) and 1 <= len(pid) <= 64)):
         out(2, ok=False, error='plan_id must be a string of 1-64 chars')
     if not (seq is None or (isinstance(seq, int) and not isinstance(seq, bool))):
         out(2, ok=False, error='stop_seq must be an integer')
+    if not (g.get('epoch') is None or (isinstance(g['epoch'], int) and not isinstance(g['epoch'], bool))):
+        out(2, ok=False, error='epoch must be an integer')
+    if not (g.get('sha256') is None or (isinstance(g['sha256'], str) and re.fullmatch('[0-9a-f]{64}', g['sha256']))):
+        out(2, ok=False, error='sha256 must be 64 hex digits')
     return {k: v for k, v in g.items() if v is not None}
 
 
