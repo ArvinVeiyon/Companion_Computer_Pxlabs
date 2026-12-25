@@ -27,6 +27,12 @@ selection (e.g. Orbbec depth node) errors visibly instead of writing a config
 ffmpeg dies on (silent black feed, 2026-07-19).
 
 Changelog:
+- v2.2.4 (2026-12-25)
+  * Selecting the camera that is already configured keeps its resolution/fps/format.
+    They were overwritten with whatever the camera reported at that moment: rc_control
+    selects the front camera whenever the transmitter comes on, and within the first
+    seconds after power-on ffmpeg has not set the camera yet, so its default 1920x1080
+    replaced the operator's 640x360. Another camera is still probed.
 - v2.1.0 (2026-07-19)
   * Discovery rewrite: walk /dev/video* + sysfs USB identity instead of
     /dev/v4l/by-id (by-id index order proved non-deterministic across boots).
@@ -39,7 +45,7 @@ Changelog:
 - v1.2.0 / v1.1.0 / v1.0.0 — earlier iterations.
 """
 
-__version__ = "v2.2.3"
+__version__ = "v2.2.4"
 
 import subprocess
 import glob
@@ -432,12 +438,28 @@ def warn_role_lock(cam: Optional[dict]) -> None:
 
 # ---------------- apply (v2) / legacy switch ----------------
 
+def same_camera(cfg: ConfigParser, role: str, device: str, cam_id: Optional[str]) -> bool:
+    """Is this camera the one already configured for the role? By stable id if both have one."""
+    old_id = cfg.get(role, 'camera_id', fallback=None)
+    if old_id and cam_id:
+        return old_id == cam_id
+    return not old_id and cfg.get(role, 'camera_name', fallback=None) == device
+
+
+def take_mode(cfg: ConfigParser, role: str, keep: bool, **mode: Optional[str]) -> None:
+    """Live mode into the conf; for a camera already configured only what is missing there."""
+    for key, value in mode.items():
+        if value and not (keep and cfg.get(role, key, fallback='').strip()):
+            cfg[role][key] = value
+
+
 def edit_camera_config(primary_device: str, secondary_device: Optional[str] = None,
                        primary_id: Optional[str] = None,
                        secondary_id: Optional[str] = None) -> None:
     """
     Write conf for primary [+ secondary PiP] and restart the service.
-    Probes live mode so the node always has complete values.
+    Probes live mode so the node always has complete values; the operator's own
+    values for a camera that is already configured are kept.
     camera_id keys carry the stable by-id identity when known.
     """
     validate_device(primary_device)
@@ -458,6 +480,7 @@ def edit_camera_config(primary_device: str, secondary_device: Optional[str] = No
     if not cfg.has_section('primary'):
         cfg.add_section('primary')
 
+    p_same = same_camera(cfg, 'primary', primary_device, primary_id)
     p_res, p_fps, p_fmt = get_current_mode_safe(primary_device)
 
     cfg['primary']['camera_name'] = primary_device
@@ -465,18 +488,14 @@ def edit_camera_config(primary_device: str, secondary_device: Optional[str] = No
         cfg['primary']['camera_id'] = primary_id
     elif cfg.has_option('primary', 'camera_id'):
         cfg.remove_option('primary', 'camera_id')
-    if p_res:
-        cfg['primary']['resolution'] = p_res
-    if p_fps:
-        cfg['primary']['fps'] = p_fps
-    if p_fmt:
-        cfg['primary']['format'] = p_fmt
+    take_mode(cfg, 'primary', p_same, resolution=p_res, fps=p_fps, format=p_fmt)
     if not cfg.has_option('primary', 'bitrate'):
         cfg['primary']['bitrate'] = '3000K'
 
     if secondary_device:
         if not cfg.has_section('secondary'):
             cfg.add_section('secondary')
+        s_same = same_camera(cfg, 'secondary', secondary_device, secondary_id)
         cfg['secondary']['camera_name'] = secondary_device
         if secondary_id:
             cfg['secondary']['camera_id'] = secondary_id
@@ -484,12 +503,7 @@ def edit_camera_config(primary_device: str, secondary_device: Optional[str] = No
             cfg.remove_option('secondary', 'camera_id')
 
         s_res, s_fps, s_fmt = get_current_mode_safe(secondary_device)
-        if s_res:
-            cfg['secondary']['resolution'] = s_res
-        if s_fps:
-            cfg['secondary']['fps'] = s_fps
-        if s_fmt:
-            cfg['secondary']['format'] = s_fmt
+        take_mode(cfg, 'secondary', s_same, resolution=s_res, fps=s_fps, format=s_fmt)
 
         if not cfg.has_option('secondary', 'pip_position'):
             cfg['secondary']['pip_position'] = 'bottom-right'
