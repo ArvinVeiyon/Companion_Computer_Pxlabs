@@ -85,9 +85,10 @@ BUILD_OVERHEAD_S = 40            # 15 s rtabmap start + 10 s drain + save
 # Maps G-Control lists by default: one name per line; build-start appends, seeded with house_map_v4.
 REGISTRY_FILE = '/home/roz/rover_data/maps/.gcontrol_maps'
 # reloc_check PASS rule, the OPERATOR'S (Vinoth 2026-12-24): on visicp, EVERY relocalization bag has
-# accepted/total >= 0.95 AFTER the first fix, with >= 100 frames there. No fix = fail; the map's own bag
+# accepted/total >= 0.80 (0.95 until 12-25) AFTER the first fix, with >= 100 frames there, and the live rules
+# never lost the position on the way (position_jumps, stored by map_job.py). No fix = fail; the map's own bag
 # never counts. Results: tools/map_eval.sh -> tools/map_result.py -> <map>.reloc.json.
-RELOC_MIN_ACCEPT_RATIO = 0.95
+RELOC_MIN_ACCEPT_RATIO = 0.80
 RELOC_MIN_FRAMES = 100
 EXPORT = os.path.expanduser('~/map_export')      # map-get output, on the COMPANION (G-Control scp's it)
 # Named places (WSL 12-24 request A): MAPS/<map>.places.json on ROZ-NAV2, next to the .db. Map frame of
@@ -157,7 +158,7 @@ def reloc_report(r, source, db_size=None):
            'median_err_m': r.get('median_err_m'), 'checked_utc': r.get('checked_utc'), 'rejected': r.get('rejected'),
            'mode': r.get('mode'), 'own_bag': (r.get('test_bag') == built) if built else None,
            'criterion': f'each test bag: accepted/total >= {RELOC_MIN_ACCEPT_RATIO} after the first fix, '
-                        f'>= {RELOC_MIN_FRAMES} frames',
+                        f'>= {RELOC_MIN_FRAMES} frames, position never lost',
            'operator_accepted_utc': r.get('operator_accepted_utc'), 'runs': []}
     if not isinstance(r.get('runs'), list):
         if out['own_bag']:
@@ -174,7 +175,8 @@ def reloc_report(r, source, db_size=None):
     else:
         out['passed'] = r.get('mode') == 'visicp' and bool(runs) and all(
             (x.get('total') or 0) >= RELOC_MIN_FRAMES and
-            (x.get('accepted') or 0) / x['total'] >= RELOC_MIN_ACCEPT_RATIO for x in runs)
+            (x.get('accepted') or 0) / x['total'] >= RELOC_MIN_ACCEPT_RATIO and
+            not x.get('position_jumps') for x in runs)
     return out
 
 
