@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Client side of rover_nav_manager's file spool. Runs on ROZ-NAV2 (rover-map pipes it over SSH stdin).
-    nav_spool.py status                 touch keepalive, print status.json
+    nav_spool.py status                 print status.json; does NOT renew the keep-alive (since 12-25: only nav-watch does)
     nav_spool.py cmd '<json>' [timeout] write cmd/<id>.json atomically, wait for reply/<id>.json
 Prints ONE JSON line. Exit 0 = got an answer (see "ok"), 4 = manager not running / no answer."""
 import json, os, sys, time, uuid
@@ -10,7 +10,6 @@ def done(code, obj):
 if not os.path.isdir(os.path.join(spool, 'cmd')):
     done(4, {'ok': False, 'error': 'nav manager not running (no spool)'})
 if sys.argv[1] == 'status':
-    os.utime(os.path.join(spool, 'keepalive'))
     try:
         st = json.load(open(os.path.join(spool, 'status.json')))
     except (OSError, ValueError):

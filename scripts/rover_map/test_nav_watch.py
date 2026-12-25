@@ -34,8 +34,54 @@ def w(tmp_path):
     x.p.kill()
 
 
-def test_old_beats_work_as_before(w):
-    assert w.beat('41') == ('41', True) and w.beat('42') == ('42', True)
+def test_beats_without_a_colon_are_answered_only(w):
+    assert w.beat('41') == ('41', False) and w.beat('42') == ('42', False)
+
+
+def test_a_number_used_again_does_not_refresh_its_answer(w):
+    w.beat('1:')
+    for _ in range(3):
+        time.sleep(1.1)
+        w.beat('1:')
+    assert w.beat('2:1') == ('2', False)                        # answer 1 left 3.3 s ago, whatever was sent since
+
+
+def test_a_look_at_the_status_does_not_renew(tmp_path):
+    w = W(tmp_path)
+    w.p.kill()
+    os.makedirs(tmp_path / 'cmd')
+    os.utime(w.k, (1, 1))
+    r = subprocess.run([sys.executable, R, 'nav-status'], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                       env={**os.environ, 'NAV_SPOOL': str(tmp_path), 'ROVER_MAP_NAV_LOCAL': '1'})
+    assert json.loads(r.stdout)['state'] == 'idle' and os.stat(w.k).st_mtime == 1
+
+
+G = {'plan_id': 'p', 'stop_seq': 5, 'epoch': 7, 'sha256': 'a' * 64}
+
+
+def guard(text, close=True):
+    """start_guard() in a program of its own -> (exit code, JSON); 0 = let through."""
+    p = subprocess.Popen([sys.executable, '-c', 'import json, sys; sys.argv = ["x"]; import rover_map as m; print(json.dumps(m.start_guard()))'],
+                         cwd=os.path.dirname(R), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    if text:
+        p.stdin.write(text)
+        p.stdin.flush()
+    if close:
+        p.stdin.close()
+    r = json.loads(p.stdout.readline())
+    return p.wait(5), r
+
+
+def test_start_needs_all_four():
+    assert guard(json.dumps(G)) == (0, G) and guard(json.dumps(G), close=False) == (0, G)
+    for k in G:
+        for bad in ({x: v for x, v in G.items() if x != k}, {**G, k: None}):
+            c, r = guard(json.dumps(bad))
+            assert (c, r['reason'], r['needs']) == (2, 'guard_missing', [k])
+    for text, close in (('', True), ('{}', True), ('', False)):          # lost, empty, late
+        c, r = guard(text, close)
+        assert (c, r['ok'], r['reason']) == (2, False, 'guard_missing')
+    assert guard(json.dumps({**G, 'epoch': True}))[0] == 2 and guard('x')[0] == 2
 
 
 def test_ack_of_a_recent_answer_renews(w):

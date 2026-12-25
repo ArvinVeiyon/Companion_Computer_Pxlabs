@@ -34,8 +34,8 @@
                                                    optional stdin {"plan_id","stop_seq","epoch","sha256"} = START GUARD
                                                    (refused stale_start / plan_changed if a stop or a new plan came since)
                                                    (while a goto runs: a new goto-load + nav-start re-targets, no stop)
-    /home/roz/bin/rover-map nav-status             state, reason, goal, progress (poll <= 1 s: it is the keep-alive)
-    /home/roz/bin/rover-map nav-watch              keep-alive stream: one heartbeat line on stdin -> one nav-status JSON line
+    /home/roz/bin/rover-map nav-status             state, reason, goal, progress. Only a look: it does not keep the rover driving
+    /home/roz/bin/rover-map nav-watch              the keep-alive: one '<hb>:<ack>' line on stdin -> one nav-status JSON line
                                                    (backlog drained); no line for 2 s / EOF -> ends (then link_lost at 5 s)
     /home/roz/bin/rover-map nav-stop               stop now, KEEP the job: nav-start continues it (idempotent)
     /home/roz/bin/rover-map nav-cancel             end the job now and drop it (idempotent)
@@ -371,8 +371,8 @@ def nav(args, timeout=20):
 # nav-status. No line for 2 s, or EOF => exit, and the manager's 5 s link_lost hold follows. Raw fd reads, no
 # buffered readline: select() cannot see lines already sitting in a Python buffer.
 # Beat '<hb>:<ack>' (WSL 12-25): ack = the newest answer G-Control has received on this connection. The keep-alive is renewed
-# only if that answer left here less than ACK_S ago: a beat held up on the link proves nothing about now. '<hb>' alone renews
-# as before (until G-Control has changed over); '<hb>:' is answered and renews nothing.
+# only if that answer left here less than 3 s ago: a beat held up on the link proves nothing about now. '<hb>' alone, '<hb>:'
+# and a number used twice are answered and renew nothing (Codex 12-25, F1). Worst case link dead -> hold: 3 + 5 s.
 WATCH_PY = r'''
 import json, os, re, select, sys, time
 spool = os.path.expanduser(os.environ.get('NAV_SPOOL', '~/.nav_manager'))
@@ -401,10 +401,9 @@ while True:
     # the newest complete beat line, given back so that a late status cannot pass as a fresh one (WSL 12-25)
     beat = data[:data.rfind(b'\n')].split(b'\n')[-1]
     beat = beat.decode('ascii', 'replace').strip()
-    num, colon, ack = beat.partition(':')
+    num, _, ack = beat.partition(':')
     hb = ''.join(c for c in num if c in '0123456789')[:12]
-    fresh = not colon or (re.fullmatch('[0-9]{1,12}:[0-9]{1,12}', beat) is not None
-                          and time.monotonic() - sent.get(ack, -1e9) < 3.0)
+    fresh = re.fullmatch('[0-9]{1,12}:[0-9]{1,12}', beat) is not None and time.monotonic() - sent.get(ack, -1e9) < 3.0
     try:
         if fresh:
             os.utime(os.path.join(spool, 'keepalive'))
@@ -414,8 +413,7 @@ while True:
              {'ok': False, 'error': 'nav manager not running (status %.0f s old)' % age, 'hb': hb})
     except (OSError, ValueError):
         emit({'ok': False, 'error': 'nav manager not running (no spool/status)', 'hb': hb})
-    if hb:
-        sent.pop(hb, None)
+    if hb and hb not in sent:           # a number used again must not make its old answer look new
         sent[hb] = time.monotonic()
         while len(sent) > 50:
             del sent[next(iter(sent))]
@@ -425,11 +423,12 @@ while True:
 
 
 def start_guard():
-    """nav-start's optional stdin: {"plan_id": str, "stop_seq": int} (Codex R14-1, WSL 12-24). No stdin, empty
-    or {} = unguarded (old clients). A client that never closes stdin must not hang us: read until EOF, at most
+    """nav-start's stdin: {"plan_id": str, "stop_seq": int, "epoch": int, "sha256": str}, ALL FOUR needed (Codex 12-25, F2:
+    a Start whose stdin came late or got lost used to run unguarded). A client that never closes stdin must not hang us: read until EOF, at most
     1 s, at most 4 KB."""
+    need = ['plan_id', 'stop_seq', 'epoch', 'sha256']
     if sys.stdin is None or sys.stdin.isatty():
-        return {}
+        out(2, ok=False, error='refused', reason='guard_missing', needs=need)
     fd, buf, end = sys.stdin.fileno(), b'', time.monotonic() + 1.0
     while len(buf) <= 4096:
         left = end - time.monotonic()
@@ -442,23 +441,25 @@ def start_guard():
     if len(buf) > 4096:
         out(2, ok=False, error='nav-start stdin > 4 KB')
     if not buf.strip():
-        return {}
+        out(2, ok=False, error='refused', reason='guard_missing', needs=need)
     try:
         g = json.loads(buf)
     except ValueError as e:
         out(2, ok=False, error=f'nav-start stdin is not JSON: {e}')
     if not isinstance(g, dict) or set(g) - {'plan_id', 'stop_seq', 'epoch', 'sha256'}:
         out(2, ok=False, error='nav-start stdin: a JSON object with only plan_id, stop_seq, epoch, sha256')
-    pid, seq = g.get('plan_id'), g.get('stop_seq')
-    if not (pid is None or (isinstance(pid, str) and 1 <= len(pid) <= 64)):
+    if any(g.get(k) is None for k in need):
+        out(2, ok=False, error='refused', reason='guard_missing', needs=[k for k in need if g.get(k) is None])
+    pid, seq = g['plan_id'], g['stop_seq']
+    if not (isinstance(pid, str) and 1 <= len(pid) <= 64):
         out(2, ok=False, error='plan_id must be a string of 1-64 chars')
-    if not (seq is None or (isinstance(seq, int) and not isinstance(seq, bool))):
+    if not isinstance(seq, int) or isinstance(seq, bool):
         out(2, ok=False, error='stop_seq must be an integer')
-    if not (g.get('epoch') is None or (isinstance(g['epoch'], int) and not isinstance(g['epoch'], bool))):
+    if not isinstance(g['epoch'], int) or isinstance(g['epoch'], bool):
         out(2, ok=False, error='epoch must be an integer')
-    if not (g.get('sha256') is None or (isinstance(g['sha256'], str) and re.fullmatch('[0-9a-f]{64}', g['sha256']))):
+    if not (isinstance(g['sha256'], str) and re.fullmatch('[0-9a-f]{64}', g['sha256'])):
         out(2, ok=False, error='sha256 must be 64 hex digits')
-    return {k: v for k, v in g.items() if v is not None}
+    return g
 
 
 def nav_goal(name, req, places):
