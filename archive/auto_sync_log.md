@@ -351,3 +351,6 @@ The git log and the `sync-YYYYMMDD-HHMM` tags hold the same history with full di
 - M	System_files/home/roz/.claude/projects/-home-roz/memory/MEMORY.md
 **2026-12-25 10:12**
 - M	System_files/etc/vision_streaming.conf
+**2026-12-26 10:10**
+- M	System_files/etc/systemd/system/rover-ekf-bridge.service
+- M	System_files/etc/vision_streaming.conf
