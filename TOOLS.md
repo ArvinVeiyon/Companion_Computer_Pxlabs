@@ -72,6 +72,7 @@ order — tools that write take `--expect-id` / `--expect` and refuse the wrong 
 | `catalog_configs.py` | 🟢 READ | Catalogues the reference XMLs in `configs_from_repo/` |
 | `tune_esc.py` | 🟠 ESC | Applies the agreed speed-loop tuning to one ESC, idempotent; `--dry-run` changes nothing |
 | `diag/set_mcconf_field.py` | 🟠 ESC | Sets one mcconf field on one ESC (`--expect-id N`), with readback |
+| `diag/timeout_watch.py` | 🟢 READ | ESC time-out recorder over USB + `esc_status`, `record` / `judge`; tests in `test_timeout_watch.py`. **Not used on drives:** the operator decided 2026-12-26 on no CAN interruption test; ESCs are watched over CAN (`/fmu/out/esc_status`), USB is for settings and firmware only |
 | `diag/set_appconf_field.py` | 🟠 ESC | Sets appconf field(s) on one ESC (`--expect-id N`), with readback |
 | `diag/spin_one_wheel.py` | 🔴 MOTION | Spins one VESC over its own USB (FC not involved) — maps CAN address → corner. Wheels up |
 | `diag/hold_test_log.py` | 🔴 MOTION | Commands a constant low RPM on one wheel while the operator holds and releases the tyre; logs at ~50 Hz |

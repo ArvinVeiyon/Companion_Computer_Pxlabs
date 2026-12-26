@@ -251,10 +251,10 @@ record it as verified.**
       against 0.011419 on FR, i.e. in family, so Kv and the torque constant match the set — the
       `erpm_to_ms` 0.003900 odometry scale and the shared speed tune carry over unchanged.
       ⚠️ Lower winding resistance means RL reaches a given current at less applied voltage, so it is
-      the wheel most likely to hit `l_current_max` (25 A, identical on all four) first under load.
+      the wheel most likely to hit `l_current_max` (25 A until 2026-12-26, **30 A since**, identical on all four) first under load.
       🔑 Cross-check of all four live mcconfs, 2026-09-13: tuning identical everywhere
       (`s_pid_kp` 0.008 · `s_pid_min_erpm` 50 · `l_in_current_min` −10 · `si_motor_poles` 14 ·
-      `l_current_max` 25 · `l_max_duty` 0.95); `m_invert_direction` correctly mirrored
+      `l_current_max` 25 (30 since 2026-12-26) · `l_max_duty` 0.95); `m_invert_direction` correctly mirrored
       (FR/RR 0, FL/RL 1); every wheel's detection results distinct ⇒ positive evidence no config
       was ever cross-written.
       🔴 **BRAKE SOFTENED LATE THE SAME EVENING, all four, verified by readback:** `l_current_min`

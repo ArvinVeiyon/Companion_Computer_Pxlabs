@@ -30,7 +30,7 @@ is the separate index for the ROS 2 / autonomy side; this table covers the compa
 | [`bldc_can/RESUME.md`](bldc_can/RESUME.md) | ESC work state; firmware hashes per wheel | Picking ESC work back up |
 | [`bldc_can/MOTOR_MAP.md`](bldc_can/MOTOR_MAP.md) | Motor ↔ CAN address (FR 10 · FL 11 · RR 12 · RL 13) | Any per-wheel work. ⛔ Never index ESCs by position |
 | [`bldc_can/configs_by_motor/README.md`](bldc_can/configs_by_motor/README.md) | Per-motor config sets (live set = 350 W, `20261111_0047`) | Before restoring or comparing a wheel config |
-| [`bldc_can/configs_by_motor/350W_14pole_geared/README.md`](bldc_can/configs_by_motor/350W_14pole_geared/README.md) | The 350 W set — 🔧 **LIVE = `20261217_2305`, `s_pid_ki` 0.01 TRIAL, not yet the restore point** | Before promoting or rolling back the ki trial |
+| [`bldc_can/configs_by_motor/350W_14pole_geared/README.md`](bldc_can/configs_by_motor/350W_14pole_geared/README.md) | The 350 W set — 🔧 **LIVE = `20261226_1453` (`l_current_max` 30 A since 12-26); before it `20261217_2305`, `s_pid_ki` 0.01 TRIAL, not yet the restore point** | Before promoting or rolling back the ki trial |
 | [`bldc_can/configs_live/README.md`](bldc_can/configs_live/README.md) | What the captured-off-hardware configs are and are not | Before trusting any config XML |
 | [`companion_can_driver_status.md`](companion_can_driver_status.md) | The dropped MCP2515 CAN-HAT work and the **unfinished** revert | ⛔ Only to finish the revert |
 

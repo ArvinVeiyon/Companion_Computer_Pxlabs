@@ -1,6 +1,13 @@
 # 350 W 14-pole geared — the live config set
 
-## 🔧 LIVE ON THE ROVER: `20261217_2305` — **TRIAL, not yet the restore point**
+## 🔧 LIVE ON THE ROVER: `20261226_1453` — `l_current_max` 30 A, **not driven yet, not the restore point**
+
+Operator's order 2026-12-26 14:53: `l_current_max` 25 → 30 A on all four, read back on each. Compared with `20261217_2305` nothing else
+changed except the measured zero offsets (`foc_offsets_*`). Unchanged: `l_current_min` −25, `l_in_current_max` 20, `l_abs_current_max` 35,
+`l_watt_max` 500, `s_pid_ki` 0.01. Back to 25 A: `diag/set_mcconf_field.py <port> --expect-id <id> l_current_max 25`.
+⛔ Restore each wheel from its OWN file, never from a neighbour's.
+
+## 🗄 Live until 2026-12-26: `20261217_2305` — **TRIAL, not yet the restore point**
 
 Read off all four boards 2026-12-17 23:05 (mcconf + appconf). Field-by-field against
 `20261111_0047`: **the only change is `s_pid_ki` 0.004 → 0.01 on all four** (plus the six
