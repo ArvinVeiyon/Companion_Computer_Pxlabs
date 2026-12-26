@@ -110,8 +110,20 @@ def out(code, **kw):
     sys.exit(code)
 
 
-def nav2(cmd, timeout=40, stdin=None):
-    """Run a command on ROZ-NAV2. -> (rc, stdout+stderr). Unreachable => exit 3."""
+def behind(cmd):
+    """The same command, but the position and Nav2 go first. Linux gives every login session as much computing time as the
+    WHOLE user service that holds RTAB-Map and Nav2; `nice` does not count across that border. A burst of status questions made
+    one mapping step last up to 4 s and the position was lost (2026-12-26). In background.slice (weight 30 to 100): 1.2 s at most.
+    Only for questions and views. Never for stop, cancel, start or a recording: those need their full share."""
+    return ('export XDG_RUNTIME_DIR=/run/user/$(id -u); if [ -S $XDG_RUNTIME_DIR/systemd/private ]; then '
+            f'exec systemd-run --user --scope --quiet --collect --slice=background.slice bash -c {shlex.quote(cmd)}; '
+            f'else exec bash -c {shlex.quote(cmd)}; fi')
+
+
+def nav2(cmd, timeout=40, stdin=None, back=False):
+    """Run a command on ROZ-NAV2. -> (rc, stdout+stderr). Unreachable => exit 3. back: see behind()."""
+    if back:
+        cmd = behind(cmd)
     try:
         p = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', NAV2, cmd],
                            input=stdin, capture_output=True, text=True, timeout=timeout)
@@ -137,7 +149,7 @@ def recorder_state():
                 f'echo "dir=$d"; echo "pidfile=$([ -n "$p" ] && echo 1 || echo 0)"; echo "alive=$alive"; '
                 f'[ -n "$d" ] && echo "bytes=$(du -sb "$d" 2>/dev/null | cut -f1)"; '
                 f'[ -n "$d" ] && echo "started=$(sed -n "s/^started \\([^ ]*\\).*/\\1/p" "$d/meta.txt" 2>/dev/null)"; '
-                f'echo "free=$(df -B1 --output=avail $HOME | tail -1 | tr -d " ")"')
+                f'echo "free=$(df -B1 --output=avail $HOME | tail -1 | tr -d " ")"', back=True)
     kv = dict(l.split('=', 1) for l in s.splitlines() if '=' in l)
     started = kv.get('started') or None
     minutes = None
@@ -248,7 +260,8 @@ def build_report(b):
 def map_job(*args, timeout=60, stdin=None, tool='map_job'):
     """ros2_ws/tools/map_job.py (or map_zones.py) on ROZ-NAV2 -> (exit code, its JSON line)."""
     rc, s = nav2('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
-                 f'python3 ~/ros2_ws/tools/{tool}.py ' + ' '.join(map(shlex.quote, args)), timeout=timeout, stdin=stdin)
+                 f'python3 ~/ros2_ws/tools/{tool}.py ' + ' '.join(map(shlex.quote, args)), timeout=timeout, stdin=stdin,
+                 back=args[0] in ('status', 'stages'))
     for line in reversed(s.splitlines()):
         if line.startswith('{'):
             return rc, json.loads(line)
@@ -508,7 +521,7 @@ def nav_preflight(name, need_places):
 def loc_job(args):
     """Run ros2_ws/tools/loc_job.py on ROZ-NAV2 (loc_auto.py there uses the same file) -> (rc, its JSON)."""
     rc, s = nav2('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
-                 'python3 ~/ros2_ws/tools/loc_job.py ' + ' '.join(args), timeout=75)
+                 'python3 ~/ros2_ws/tools/loc_job.py ' + ' '.join(args), timeout=75, back=args[0] == 'status')
     try:
         return rc, json.loads(s.strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -723,8 +736,8 @@ def main(argv):
         script = open(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'live_stream.py'))
         p = subprocess.Popen(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
                               '-o', 'ServerAliveInterval=5', NAV2,
-                              'source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
-                              'exec python3 -u -'], stdin=script)
+                              behind('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
+                                     'exec python3 -u -')], stdin=script)
         stopped = []                        # a killed ssh also returns 255 — don't report it as link loss
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             signal.signal(sig, lambda *_: (stopped.append(1), p.terminate()))
@@ -810,8 +823,8 @@ def main(argv):
         script = open(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'map_export.py'))
         try:
             p = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', NAV2,
-                                'source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
-                                f'rm -rf {tmp}; python3 - $HOME/rover_data/maps/{name}.db {tmp}'],
+                                behind('source /opt/ros/jazzy/setup.bash; source ~/ros2_ws/install/setup.bash; '
+                                       f'rm -rf {tmp}; python3 - $HOME/rover_data/maps/{name}.db {tmp}')],
                                stdin=script, capture_output=True, text=True, timeout=180)
         except subprocess.TimeoutExpired:
             out(1, ok=False, error='export timed out after 180 s')
