@@ -5,12 +5,14 @@
     python3 timeout_watch.py judge OUT.jsonl
 
 On stands, wheels turned by the operator with the RC, who then pulls the CAN plug. COMM_GET_VALUES does not restart the ESC's
-time-out (comm/commands.c: no timeout_reset there). The moment of the pull = the last esc_status the flight controller got.
-PASS per wheel: it turned; within LIMIT_S of the pull the ESC brakes (current against the motion) and never drives again; it stands at the end."""
+time-out (comm/commands.c: no timeout_reset there). PASS per wheel, with data all the time: the ESC reports its time-out within LIMIT_S of the pull and keeps it, brakes steadily (iq against rpm;
+both already carry the wheel's direction), is never driven, never turns the other way, stands within STOP_S. Cable back: only with PX4 disarmed,
+then 3 s without motion. A pull with standing wheels is judged too: it proves the time-out, not the braking."""
 import json, struct, sys, time
 
 WHEEL = {10: 'FR', 11: 'FL', 12: 'RR', 13: 'RL'}
 LIMIT_S, TURNS, STILL, BRAKE_A = 0.4, 25, 8, 0.5      # s, mechanical rpm (0.0039 m/s each), rpm, A
+STOP_S, HOLE_S, HOLD_A = 5.0, 0.1, 3.0               # s, s, A (the time-out brakes with 2 A)
 GET_VALUES = 4                                       # the only request this program can send
 
 
@@ -27,9 +29,10 @@ ASK = bytes([2, 1, GET_VALUES]) + struct.pack('>H', crc16(bytes([GET_VALUES]))) 
 
 def parse(p):
     """One COMM_GET_VALUES answer (firmware 6.06)."""
-    if len(p) < 59 or p[0] != GET_VALUES: return None
+    if len(p) < 74 or p[0] != GET_VALUES or p[58] not in WHEEL: return None
     f = lambda k, o: struct.unpack_from(k, p, o)[0]
-    return dict(id=p[58], rpm=f('>i', 23) / 7.0, amp=f('>i', 5) / 100.0, iq=f('>i', 17) / 100.0, duty=f('>h', 21) / 1000.0, volt=f('>h', 27) / 10.0, fault=p[53])
+    return dict(id=p[58], rpm=f('>i', 23) / 7.0, amp=f('>i', 5) / 100.0, iq=f('>i', 17) / 100.0, duty=f('>h', 21) / 1000.0, volt=f('>h', 27) / 10.0, fault=p[53],
+                late=p[73] & 1, kill=p[73] >> 1 & 1)          # the ESC's own word: its command time-out is on
 
 
 def frames(buf):
@@ -76,44 +79,68 @@ def record(path, seconds):
 
 
 def pulls(rows):
-    """When every ESC fell silent on CAN: [(time of the last esc_status that brought something new, time it was back or None)]"""
-    out, new, last = [], None, {}
-    for r in rows:
-        if r['k'] != 'can': continue
-        if r['last'] != last:
-            if new is not None and r['t'] - new > 0.5: out.append((new, r['t']))
-            new, last = r['t'], r['last']
-    end = max((r['t'] for r in rows), default=0)
-    if new is not None and end - new > 0.5: out.append((new, None))
+    """[(pull, back or None)]: the pull = the newest ESC message the flight controller has, in ITS clock (time since its start; the
+    message's own stamp is another clock), moved to ours with the fastest delivery seen. So a late ROS message cannot shift it."""
+    C = [r for r in rows if r['k'] == 'can' and r['last']]
+    if not C: return []
+    off, out, last = min(r['t'] - max(r['last'].values()) * 1e-6 for r in C), [], None
+    for r in C:
+        n = max(r['last'].values())
+        if n != last:
+            if last is not None and n - last > 0.5e6: out.append((last * 1e-6 + off, n * 1e-6 + off))
+            last = n
+    if C[-1]['t'] - off - last * 1e-6 > 0.5: out.append((last * 1e-6 + off, None))
     return out
 
 
+def full(s, a, b):
+    """samples of one wheel from a to b, or None if any hole is longer than HOLE_S"""
+    s = [r for r in s if a <= r['t'] <= b]
+    t = [a] + [r['t'] for r in s] + [b]
+    return s if len(s) > 4 and max(y - x for x, y in zip(t, t[1:])) <= HOLE_S else None
+
+
 def judge(rows):
-    """-> (text lines, all passed)"""
+    """-> (text lines, all passed). Two verdicts per pull: the time-out, and putting the cable back."""
     P, text, good = pulls(rows), [], True
     if not P: return ['no interruption of the CAN found'], False
+    end = max(r['t'] for r in rows)
     for k, (t0, back) in enumerate(P, 1):
+        px = [r for r in rows if r['k'] == 'px4' and r['t'] <= (back or end)]
+        if back and (not px or back - px[-1]['t'] > 2.0 or px[-1]['arm'] != 1): text.append(f'pull {k}: FAIL PX4 not proven disarmed when the cable came back'); good = False
+        if not back: text.append(f'pull {k}: FAIL the cable was not put back in this recording'); good = False
         for i, w in WHEEL.items():
-            s = [r for r in rows if r['k'] == 'esc' and r['id'] == i]
-            before = [r for r in s if t0 - 0.3 < r['t'] <= t0]; after = [r for r in s if t0 < r['t'] <= (back or 1e18)]; why = []
-            if not before or len(after) < 10 or max(b['t'] - a['t'] for a, b in zip(after, after[1:])) > 0.2 or after[0]['t'] - t0 > 0.2:
-                text.append(f'pull {k} {w}: FAIL no complete data'); good = False; continue
-            v0 = sorted(r['rpm'] for r in before)[len(before) // 2]; sg = 1 if v0 > 0 else -1
-            if abs(v0) < TURNS: why.append(f'did not turn ({v0:.0f} rpm)')
-            br = next((r['t'] - t0 for r in after if r['iq'] * sg < -BRAKE_A or r['amp'] * sg < -BRAKE_A), None)
+            s = [r for r in rows if r['k'] == 'esc' and r['id'] == i]; why = []
+            before, after = full(s, t0 - 0.3, t0), full(s, t0, back or end)
+            if before is None or after is None or (back or end) - t0 < 3.0:
+                text.append(f'pull {k} {w}: FAIL no complete data for 0.3 s before and at least 3 s after'); good = False; continue
+            v0 = sorted(r['rpm'] for r in before)[len(before) // 2]; sg = 1 if v0 > 0 else -1; turns = abs(v0) >= TURNS
+            if any(r['late'] for r in before): why.append('time-out already on before the pull')
+            on = next((r['t'] - t0 for r in after if r['late']), None)
+            if on is None: why.append('ESC reports no time-out')
+            else:
+                if on > LIMIT_S: why.append('time-out late')
+                if not all(r['late'] for r in after if t0 + on < r['t'] < (back or end + 1) - 0.3): why.append('time-out went off again')      # commands are back a moment before the FC sees the ESC
+                rest = [r for r in after if r['t'] > t0 + on + 0.03]                 # 0.03 s: the change itself
+                move = [r for r in rest if abs(r['rpm']) > STILL]
+                if any(r['iq'] * r['rpm'] > BRAKE_A * abs(r['rpm']) for r in move): why.append('is driven')
+                if any(r['rpm'] * sg < -STILL for r in rest): why.append('turns the other way')
+                if any(abs(r['iq']) > HOLD_A for r in rest): why.append('more current than the time-out brake')
+                if turns:
+                    run = best = 0
+                    for r in move: run = run + 1 if r['iq'] * r['rpm'] < -BRAKE_A * abs(r['rpm']) else 0; best = max(best, run)
+                    if best < 3: why.append('no steady braking')
             still = next((r['t'] - t0 for j, r in enumerate(after) if all(abs(x['rpm']) < STILL for x in after[j:])), None)
-            if br is None or br > LIMIT_S: why.append('no brake' if br is None else f'brakes late')
-            late = [r for r in after if r['t'] - t0 > LIMIT_S]
-            if any(r['iq'] * sg > BRAKE_A and r['rpm'] * sg > STILL for r in late): why.append('is still driven')
-            if still is None: why.append('does not stand at the end')
+            if still is None or still > STOP_S: why.append('does not stand in time')
+            if any(r['kill'] for r in after): why.append('kill input on')
             if any(r['fault'] for r in after): why.append(f"ESC fault {max(r['fault'] for r in after)}")
             if back:
-                again = [r for r in s if back < r['t'] < back + 3.0]
-                if not again: why.append('no data after the cable is back')
+                again = full(s, back, back + 3.0) if back + 3.0 <= end else None
+                if again is None: why.append('no complete data for 3 s after the cable is back')
                 elif any(abs(r['rpm']) > STILL for r in again): why.append('TURNS AGAIN when the cable is back')
             good &= not why
-            text.append(f'pull {k} {w}: {"FAIL " + ", ".join(why) if why else "PASS"} | {v0:.0f} rpm, brakes after {br if br is None else round(br, 2)} s, still after {still if still is None else round(still, 2)} s')
-        if back is None: text.append(f'pull {k}: the cable was not put back in this recording'); good = False
+            f = lambda x: 'never' if x is None else f'{x:.2f} s'
+            text.append(f'pull {k} {w}: {"FAIL " + ", ".join(why) if why else "PASS" if turns else "PASS standing (says nothing about braking)"} | {v0:.0f} rpm, time-out after {f(on)}, still after {f(still)}')
     return text, good
 
 
